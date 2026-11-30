@@ -5,6 +5,7 @@ import com.abelium.inatrace.api.errors.ApiException;
 import com.abelium.inatrace.components.payment.api.ApiBulkPayment;
 import com.abelium.inatrace.components.payment.api.ApiPayment;
 import com.abelium.inatrace.db.entities.payment.PaymentStatus;
+import com.abelium.inatrace.db.entities.payment.PaymentType;
 import com.abelium.inatrace.db.entities.stockorder.enums.PreferredWayOfPayment;
 import com.abelium.inatrace.security.service.CustomUserDetails;
 import com.abelium.inatrace.types.Language;
@@ -63,6 +64,7 @@ public class PaymentController {
 			@Valid ApiPaginatedRequest request,
 			@Valid @Parameter(description = "Purchase ID", required = true) @PathVariable("id") Long purchaseId,
 			@Valid @Parameter(description = "Preferred way of payment") @RequestParam(value = "preferredWayOfPayment", required = false) PreferredWayOfPayment preferredWayOfPayment,
+			@Valid @Parameter(description = "Recorded payment type") @RequestParam(value = "paymentType", required = false) PaymentType paymentType,
 			@Valid @Parameter(description = "Payment status") @RequestParam(value = "paymentStatus", required = false) PaymentStatus paymentStatus,
 			@Valid @Parameter(description = "Production date range start") @RequestParam(value = "productionDateStart", required = false) LocalDate productionDateStart,
 			@Valid @Parameter(description = "Production date range end") @RequestParam(value = "productionDateEnd", required = false) LocalDate productionDateEnd,
@@ -74,6 +76,7 @@ public class PaymentController {
 						null,
 						purchaseId,
 						preferredWayOfPayment,
+						paymentType,
 						paymentStatus,
 						productionDateStart,
 						productionDateEnd,
@@ -92,6 +95,7 @@ public class PaymentController {
 			@Valid ApiPaginatedRequest request,
 			@Valid @Parameter(description = "Company ID", required = true) @PathVariable("id") Long companyId,
 			@Valid @Parameter(description = "Preferred way of payment") @RequestParam(value = "preferredWayOfPayment", required = false) PreferredWayOfPayment preferredWayOfPayment,
+			@Valid @Parameter(description = "Recorded payment type") @RequestParam(value = "paymentType", required = false) PaymentType paymentType,
 			@Valid @Parameter(description = "Payment status") @RequestParam(value = "paymentStatus", required = false) PaymentStatus paymentStatus,
 			@Valid @Parameter(description = "Production date range start") @RequestParam(value = "productionDateStart", required = false) LocalDate productionDateStart,
 			@Valid @Parameter(description = "Production date range end") @RequestParam(value = "productionDateEnd", required = false) LocalDate productionDateEnd,
@@ -105,6 +109,7 @@ public class PaymentController {
 						companyId,
 						null,
 						preferredWayOfPayment,
+						paymentType,
 						paymentStatus,
 						productionDateStart,
 						productionDateEnd,
