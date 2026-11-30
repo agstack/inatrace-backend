@@ -89,6 +89,7 @@ GET	/api/company/profile/{id}	CompanyController#getCompany
 GET	/api/company/profile/{id}/name	CompanyController#getCompanyName
 GET	/api/company/profile/{id}/onboardingState	CompanyController#getCompanyOnboardingState
 GET	/api/company/profile/{id}/users	CompanyController#getCompanyUsers
+GET	/api/company/profile/{id}/user-candidate	CompanyController#findCompanyUserCandidate
 GET	/api/company/userCustomers/{companyId}/exportFarmerData	CompanyController#exportFarmerDataByCompany
 GET	/api/company/userCustomers/{companyId}/plots	CompanyController#getUserCustomersPlotsForCompany
 GET	/api/company/userCustomers/{companyId}/{type}	CompanyController#getUserCustomersForCompanyAndType

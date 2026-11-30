@@ -91,6 +91,34 @@ class CompanyApiTest extends AbstractMySqlIntegrationTest {
 		rest.getRestTemplate().setRequestFactory(new JdkClientHttpRequestFactory());
 	}
 
+	@Test
+	void companyUserCandidateRequiresCompanyAdministrationAndExactActiveEmail() {
+		User admin = seedUser(UserRole.USER);
+		User member = seedUser(UserRole.USER);
+		User outsider = seedUser(UserRole.USER);
+		User target = seedUser(UserRole.USER);
+		Company company = seedCompany(CompanyStatus.ACTIVE, "Candidate " + UUID.randomUUID());
+		enroll(company, admin, CompanyUserRole.COMPANY_ADMIN);
+		enroll(company, member, CompanyUserRole.COMPANY_USER);
+		String path = "/api/company/profile/" + company.getId() + "/user-candidate?email=" + target.getEmail();
+		ResponseEntity<String> found = get(path, accessCookieFor(admin));
+		assertEquals(HttpStatus.OK, found.getStatusCode());
+		assertTrue(found.getBody().contains(target.getEmail()));
+		assertEquals(HttpStatus.FORBIDDEN, get(path, accessCookieFor(member)).getStatusCode());
+		assertEquals(HttpStatus.FORBIDDEN, get(path, accessCookieFor(outsider)).getStatusCode());
+		assertEquals(HttpStatus.UNAUTHORIZED, get(path, null).getStatusCode());
+		assertEquals(HttpStatus.BAD_REQUEST, get("/api/company/profile/" + company.getId()
+				+ "/user-candidate?email=partial", accessCookieFor(admin)).getStatusCode());
+		ResponseEntity<String> absent = get("/api/company/profile/" + company.getId()
+				+ "/user-candidate?email=not-found@example.test", accessCookieFor(admin));
+		assertEquals(HttpStatus.OK, absent.getStatusCode());
+		assertTrue(absent.getBody().contains("\"data\":[]"));
+		tx().executeWithoutResult(s -> em.find(User.class, target.getId()).setStatus(UserStatus.DEACTIVATED));
+		ResponseEntity<String> deactivated = get(path, accessCookieFor(admin));
+		assertEquals(HttpStatus.OK, deactivated.getStatusCode());
+		assertTrue(deactivated.getBody().contains("\"data\":[]"));
+	}
+
 	// ---------------------------------------------------------------------------- create
 
 	@Test

@@ -71,3 +71,9 @@ sub-issue PRs remain focused.
 | `PUT` | `/api/company/userCustomers/edit` | `CompanyController#updateUserCustomer` | Farmers/plots | FarmerAndPlotApiTest#foreignFarmerCannotBeEdited | Partial |
 | `PUT` | `/api/user/admin/profile` | `UserController#adminUpdateProfile` | Auth/Users | RegionalAdminUserScopeTest#regionalAdminCanUpdateProfileWithinOwnCompany; #regionalAdminCannotUpdateProfileOutsideOwnCompanies; #regionalAdminEditsUsersOfItsRegisteredCompanyAndItself; #regionalAdminHasNoAccessThroughADeactivatedCompany; #systemAdminEditsAnyUser; #adminProfileUpdateIgnoresEmailRoleAndStatus; #adminProfileEndpointsRefuseAnonymousAndPlainUsers; #adminProfileEndpointsRefuseCompanyAdmins | Partial |
 | `PUT` | `/api/user/profile` | `UserController#updateProfile` | Auth/Users | RegionalAdminUserScopeTest#activeUserCanUpdateOwnProfile; #ownProfileUpdateIgnoresFieldsTheCallerDoesNotOwn | Partial |
+
+## Company user candidate lookup
+
+| Method | Registered route | Handler | Area | Existing HTTP evidence | Status |
+|---|---|---|---|---|---|
+| `GET` | `/api/company/profile/{id}/user-candidate` | `CompanyController#findCompanyUserCandidate` | Companies | CompanyApiTest#companyUserCandidateRequiresCompanyAdministrationAndExactActiveEmail | Partial |

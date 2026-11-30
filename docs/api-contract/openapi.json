@@ -6684,6 +6684,37 @@
         "required" : [ "status" ],
         "type" : "object"
       },
+      "ApiResponseListApiUserBase" : {
+        "description" : "Generic API response. See documentation for data type for specific type details.",
+        "properties" : {
+          "data" : {
+            "description" : "Response body for successful responses.",
+            "items" : {
+              "$ref" : "#/components/schemas/ApiUserBase"
+            },
+            "type" : "array"
+          },
+          "errorDetails" : {
+            "description" : "Optional details for unexpected error responses.",
+            "type" : "string"
+          },
+          "errorMessage" : {
+            "description" : "Simple message to explain client developers the reason for error.",
+            "type" : "string"
+          },
+          "status" : {
+            "description" : "Response status. OK for successful reponses.",
+            "enum" : [ "OK", "ERROR", "REQUEST_BODY_ERROR", "VALIDATION_ERROR", "PRODUCT_ASSOCIATION_REQUIRED", "CONFLICT", "TOO_MANY_REQUESTS", "UNAUTHORIZED", "AUTH_ERROR", "UPSTREAM_HTTP_ERROR", "INVALID_REQUEST", "INVALID_OR_EXPIRED_STORAGE_KEY", "NOT_IMPLEMENTED", "NOT_FOUND" ],
+            "example" : "OK",
+            "type" : "string"
+          },
+          "validationErrorDetails" : {
+            "$ref" : "#/components/schemas/ApiValidationErrorDetails"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
+      },
       "ApiResponseObject" : {
         "description" : "Generic API response. See documentation for data type for specific type details.",
         "properties" : {
@@ -13379,6 +13410,41 @@
           }
         },
         "summary" : "Get the company onboarding state",
+        "tags" : [ "company-controller" ]
+      }
+    },
+    "/api/company/profile/{id}/user-candidate" : {
+      "get" : {
+        "operationId" : "findCompanyUserCandidate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "email",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListApiUserBase"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Find an active user by exact email for company membership administration",
         "tags" : [ "company-controller" ]
       }
     },

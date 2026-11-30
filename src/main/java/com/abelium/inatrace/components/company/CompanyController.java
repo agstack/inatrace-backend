@@ -4,6 +4,7 @@ import com.abelium.inatrace.api.*;
 import com.abelium.inatrace.api.errors.ApiException;
 import com.abelium.inatrace.components.company.api.*;
 import com.abelium.inatrace.components.company.types.CompanyAction;
+import com.abelium.inatrace.components.user.api.ApiUserBase;
 import com.abelium.inatrace.components.product.api.ApiListCustomersRequest;
 import com.abelium.inatrace.components.product.api.ApiProductType;
 import com.abelium.inatrace.components.value_chain.api.ApiValueChain;
@@ -92,6 +93,14 @@ public class CompanyController {
             @AuthenticationPrincipal CustomUserDetails authUser) throws ApiException {
 
 		return new ApiResponse<>(companyService.getCompanyUsers(id, authUser));
+	}
+
+	@GetMapping("/profile/{id}/user-candidate")
+	@Operation(summary = "Find an active user by exact email for company membership administration")
+	public ApiResponse<List<ApiUserBase>> findCompanyUserCandidate(
+			@AuthenticationPrincipal CustomUserDetails authUser,
+			@PathVariable("id") Long id, @RequestParam("email") String email) throws ApiException {
+		return new ApiResponse<>(companyService.findCompanyUserCandidate(id, email, authUser));
 	}
 
     @PutMapping(value = "/profile")
