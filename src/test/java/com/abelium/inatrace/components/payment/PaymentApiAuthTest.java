@@ -259,6 +259,30 @@ class PaymentApiAuthTest extends AbstractMySqlIntegrationTest {
     }
 
     @Test
+    void paymentCreationRejectsMissingStockOrderWithoutChangingData() throws Exception {
+        long before = paymentCount();
+        StockOrder purchase = em.find(StockOrder.class, purchaseId);
+        BigDecimal balanceBefore = purchase.getBalance();
+        BigDecimal paidBefore = purchase.getPaid();
+
+        for (String stockOrder : List.of("", "\"stockOrder\":null,", "\"stockOrder\":{},", "\"stockOrder\":{\"id\":null},")) {
+            String body = "{" + stockOrder + "\"recipientType\":\"COMPANY\",\"recipientCompany\":{\"id\":"
+                    + companyId + "},\"amount\":25,\"paymentPurposeType\":\"ADVANCE_PAYMENT\"}";
+            MvcResult result = mockMvc.perform(put("/api/chain/payment").cookie(ownerSession)
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+            assertEquals(400, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+            JsonNode error = objectMapper.readTree(result.getResponse().getContentAsString());
+            assertEquals("VALIDATION_ERROR", error.path("status").asText());
+            assertEquals("Stock order is required", error.path("errorMessage").asText());
+            assertEquals(before, paymentCount());
+            em.clear();
+            StockOrder unchanged = em.find(StockOrder.class, purchaseId);
+            assertEquals(balanceBefore, unchanged.getBalance());
+            assertEquals(paidBefore, unchanged.getPaid());
+        }
+    }
+
+    @Test
     void paymentCreationChecksPurchaseCompanyBeforeInserting() throws Exception {
         String body = newPaymentBody("ACME-NEW-PAYMENT-ONLY");
         long before = paymentCount();
