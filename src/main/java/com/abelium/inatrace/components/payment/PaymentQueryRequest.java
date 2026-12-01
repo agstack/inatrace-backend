@@ -1,6 +1,7 @@
 package com.abelium.inatrace.components.payment;
 
 import com.abelium.inatrace.db.entities.payment.PaymentStatus;
+import com.abelium.inatrace.db.entities.payment.PaymentType;
 import com.abelium.inatrace.db.entities.stockorder.enums.PreferredWayOfPayment;
 
 import java.time.LocalDate;
@@ -16,6 +17,7 @@ public class PaymentQueryRequest {
     public PaymentQueryRequest(Long companyId,
                                Long purchaseId,
                                PreferredWayOfPayment preferredWayOfPayment,
+                               PaymentType paymentType,
                                PaymentStatus paymentStatus,
                                LocalDate productionDateStart,
                                LocalDate productionDateEnd,
@@ -25,6 +27,7 @@ public class PaymentQueryRequest {
         this.companyId = companyId;
         this.purchaseId = purchaseId;
         this.preferredWayOfPayment = preferredWayOfPayment;
+        this.paymentType = paymentType;
         this.paymentStatus = paymentStatus;
         this.productionDateStart = productionDateStart;
         this.productionDateEnd = productionDateEnd;
@@ -36,6 +39,7 @@ public class PaymentQueryRequest {
     public Long companyId;
     public Long purchaseId; // StockOrder.id
     public PreferredWayOfPayment preferredWayOfPayment;
+    public PaymentType paymentType;
     public PaymentStatus paymentStatus;
     public LocalDate productionDateStart;
     public LocalDate productionDateEnd;
@@ -49,6 +53,7 @@ public class PaymentQueryRequest {
                 "companyId=" + companyId +
                 ", purchaseId=" + purchaseId +
                 ", preferredWayOfPayment=" + preferredWayOfPayment +
+                ", paymentType=" + paymentType +
                 ", paymentStatus=" + paymentStatus +
                 ", productionDateStart=" + productionDateStart +
                 ", productionDateEnd=" + productionDateEnd +

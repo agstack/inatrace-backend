@@ -8,6 +8,7 @@ import com.abelium.inatrace.db.entities.payment.BulkPayment;
 import com.abelium.inatrace.db.entities.payment.Payment;
 import com.abelium.inatrace.db.entities.payment.PaymentPurposeType;
 import com.abelium.inatrace.db.entities.payment.PaymentStatus;
+import com.abelium.inatrace.db.entities.payment.PaymentType;
 import com.abelium.inatrace.db.entities.payment.RecipientType;
 import com.abelium.inatrace.db.entities.stockorder.StockOrder;
 import com.abelium.inatrace.db.entities.stockorder.enums.OrderType;
@@ -164,6 +165,62 @@ class PaymentApiAuthTest extends AbstractMySqlIntegrationTest {
             assertAllowedJson(path, RECEIPT);
             assertRefusedJson(path, RECEIPT);
         }
+    }
+
+    @Test
+    void paymentTypeFiltersRecordedTypeIndependentlyOfDeliveryPreference() throws Exception {
+        Payment offset = em.find(Payment.class, paymentId);
+        offset.setPaymentType(PaymentType.OFFSETTING);
+        offset.setPreferredWayOfPayment(PreferredWayOfPayment.CASH);
+        Payment cash = new Payment();
+        cash.setCreatedBy(offset.getCreatedBy());
+        cash.setPurchased(BigDecimal.ONE);
+        cash.setStockOrder(offset.getStockOrder());
+        cash.setPayingCompany(offset.getPayingCompany());
+        cash.setPaymentType(PaymentType.CASH);
+        cash.setPreferredWayOfPayment(PreferredWayOfPayment.CASH);
+        cash.setReceiptNumber("CASH-ONLY");
+        em.persist(cash);
+        Payment transfer = new Payment();
+        transfer.setCreatedBy(offset.getCreatedBy());
+        transfer.setPurchased(BigDecimal.ONE);
+        transfer.setStockOrder(offset.getStockOrder());
+        transfer.setPayingCompany(offset.getPayingCompany());
+        transfer.setPaymentType(PaymentType.BANK_TRANSFER);
+        transfer.setPreferredWayOfPayment(PreferredWayOfPayment.BANK_TRANSFER);
+        transfer.setReceiptNumber("TRANSFER-ONLY");
+        em.persist(transfer);
+        Payment noType = new Payment();
+        noType.setCreatedBy(offset.getCreatedBy());
+        noType.setPurchased(BigDecimal.ONE);
+        noType.setStockOrder(offset.getStockOrder());
+        noType.setPayingCompany(offset.getPayingCompany());
+        noType.setPreferredWayOfPayment(PreferredWayOfPayment.CASH);
+        noType.setReceiptNumber("NULL-TYPE");
+        em.persist(noType);
+        em.flush();
+
+        for (String path : List.of("/api/chain/payment/list/company/" + companyId,
+                "/api/chain/payment/list/purchase/" + purchaseId)) {
+            assertFilteredReceipts(path, "paymentType=OFFSETTING", List.of(RECEIPT));
+            assertFilteredReceipts(path, "paymentType=CASH", List.of("CASH-ONLY"));
+            assertFilteredReceipts(path, "paymentType=BANK_TRANSFER", List.of("TRANSFER-ONLY"));
+            assertFilteredReceipts(path, "preferredWayOfPayment=CASH", List.of(RECEIPT, "CASH-ONLY", "NULL-TYPE"));
+            assertFilteredReceipts(path, "paymentType=OFFSETTING&preferredWayOfPayment=CASH", List.of(RECEIPT));
+            assertFilteredReceipts(path, "paymentType=OFFSETTING&preferredWayOfPayment=BANK_TRANSFER", List.of());
+            MvcResult refused = mockMvc.perform(get(path).param("paymentType", "OFFSETTING").cookie(strangerSession)).andReturn();
+            assertEquals(403, refused.getResponse().getStatus());
+        }
+    }
+
+    private void assertFilteredReceipts(String path, String query, List<String> expected) throws Exception {
+        MvcResult result = mockMvc.perform(get(path + "?" + query).cookie(ownerSession)).andReturn();
+        assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+        JsonNode items = objectMapper.readTree(result.getResponse().getContentAsString()).path("data").path("items");
+        List<String> actual = new java.util.ArrayList<>();
+        items.forEach(item -> actual.add(item.path("receiptNumber").asText()));
+        assertEquals(expected.size(), actual.size(), path + "?" + query + ": " + actual);
+        assertTrue(actual.containsAll(expected), actual.toString());
     }
 
     @Test

@@ -9549,6 +9549,15 @@
             "type" : "string"
           }
         }, {
+          "description" : "Recorded payment type",
+          "in" : "query",
+          "name" : "paymentType",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "CASH", "CASH_VIA_COLLECTOR", "BANK_TRANSFER", "CHEQUE", "OFFSETTING" ],
+            "type" : "string"
+          }
+        }, {
           "description" : "Payment status",
           "in" : "query",
           "name" : "paymentStatus",
@@ -9683,6 +9692,15 @@
           "required" : false,
           "schema" : {
             "enum" : [ "CASH", "CASH_VIA_COLLECTOR", "BANK_TRANSFER", "CHEQUE", "OFFSETTING", "UNKNOWN" ],
+            "type" : "string"
+          }
+        }, {
+          "description" : "Recorded payment type",
+          "in" : "query",
+          "name" : "paymentType",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "CASH", "CASH_VIA_COLLECTOR", "BANK_TRANSFER", "CHEQUE", "OFFSETTING" ],
             "type" : "string"
           }
         }, {

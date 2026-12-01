@@ -245,6 +245,9 @@ public class PaymentService extends BaseService {
 		if(queryRequest.preferredWayOfPayment != null) {
 			condition = condition.and(paymentProxy.getPreferredWayOfPayment()).eq(queryRequest.preferredWayOfPayment);
 		}
+		if(queryRequest.paymentType != null) {
+			condition = condition.and(paymentProxy.getPaymentType()).eq(queryRequest.paymentType);
+		}
 		if(queryRequest.productionDateStart != null) {
 			condition = condition.and(paymentProxy.getProductionDate()).gte(queryRequest.productionDateStart);
 		}
