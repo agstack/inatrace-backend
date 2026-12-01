@@ -409,6 +409,10 @@ public class PaymentService extends BaseService {
 				throw new ApiException(ApiStatus.VALIDATION_ERROR, "Recipient type is required");
 			}
 
+			if (apiPayment.getStockOrder() == null || apiPayment.getStockOrder().getId() == null) {
+				throw new ApiException(ApiStatus.VALIDATION_ERROR, "Stock order is required");
+			}
+
 			StockOrder stockOrder = fetchEntity(apiPayment.getStockOrder().getId(), StockOrder.class);
 
 			// Check that the request user is enrolled in the stock order owner company (the company that initiates the payment)
