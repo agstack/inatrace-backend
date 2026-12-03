@@ -19,6 +19,7 @@ import com.abelium.inatrace.components.product.api.ApiFarmPlantInformation;
 import com.abelium.inatrace.components.product.api.ApiListCustomersRequest;
 import com.abelium.inatrace.components.product.api.ApiProductType;
 import com.abelium.inatrace.components.user.UserQueries;
+import com.abelium.inatrace.components.user.api.ApiUserBase;
 import com.abelium.inatrace.components.value_chain.ValueChainMapper;
 import com.abelium.inatrace.components.value_chain.api.ApiValueChain;
 import com.abelium.inatrace.db.entities.codebook.ProductType;
@@ -269,6 +270,30 @@ public class CompanyService extends BaseService {
 		PermissionsUtil.checkUserIfCompanyEnrolledOrSystemAdmin(company.getUsers().stream().toList(), user);
 
 		return companyQueries.fetchUsersForCompany(id);
+	}
+
+	/** Look up one active account by its complete email for company membership administration. */
+	public List<ApiUserBase> findCompanyUserCandidate(Long companyId, String email, CustomUserDetails user) throws ApiException {
+		Company company = companyQueries.fetchCompany(companyId);
+		if (user.getUserRole() == UserRole.REGIONAL_ADMIN) {
+			PermissionsUtil.checkUserIfCompanyEnrolled(company.getUsers().stream().toList(), user);
+		} else if (user.getUserRole() != UserRole.SYSTEM_ADMIN && !isCompanyAdmin(user, companyId)) {
+			throw new ApiException(ApiStatus.UNAUTHORIZED, "User doesn't have required permission!");
+		}
+		String normalized = email == null ? "" : email.trim();
+		if (normalized.length() > 254 || !normalized.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+			throw new ApiException(ApiStatus.INVALID_REQUEST, "A complete email address is required");
+		}
+		List<User> users = em.createQuery("SELECT u FROM User u WHERE LOWER(u.email) = LOWER(:email) AND u.status = :status", User.class)
+				.setParameter("email", normalized).setParameter("status", UserStatus.ACTIVE).setMaxResults(2).getResultList();
+		if (users.size() != 1) return List.of();
+		User found = users.get(0);
+		ApiUserBase candidate = new ApiUserBase();
+		candidate.setId(found.getId());
+		candidate.setEmail(found.getEmail());
+		candidate.setName(found.getName());
+		candidate.setSurname(found.getSurname());
+		return List.of(candidate);
 	}
 
 	@Transactional
