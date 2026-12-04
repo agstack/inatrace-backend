@@ -48,6 +48,7 @@ public final class FacilityMapper {
 
 		apiFacility.setId(entity.getId());
 		apiFacility.setName(translation.getName());
+		apiFacility.setDisplayOrder(entity.getDisplayOrder());
 		apiFacility.setIsCollectionFacility(entity.getIsCollectionFacility());
 		apiFacility.setIsPublic(entity.getIsPublic());
 		apiFacility.setDeactivated(entity.getIsDeactivated());
