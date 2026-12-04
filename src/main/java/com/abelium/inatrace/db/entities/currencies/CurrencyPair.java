@@ -14,6 +14,8 @@ import java.util.Date;
             query = "SELECT c.value FROM CurrencyPair c WHERE c.from.code = 'EUR' AND c.to.code = :currency ORDER BY c.date DESC")
 @NamedQuery(name = "CurrencyPair.rateAtDate",
             query = "SELECT c.value FROM CurrencyPair c WHERE c.from.code = 'EUR' AND c.to.code = :currency AND c.date = :date")
+@NamedQuery(name = "CurrencyPair.rateAtOrBeforeDate",
+            query = "SELECT c.value FROM CurrencyPair c WHERE c.from.code = 'EUR' AND c.to.code = :currency AND c.date <= :date ORDER BY c.date DESC")
 public class CurrencyPair extends BaseEntity {
 
     @Temporal(TemporalType.DATE)

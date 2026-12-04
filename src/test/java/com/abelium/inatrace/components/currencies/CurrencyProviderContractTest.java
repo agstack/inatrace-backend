@@ -1,8 +1,12 @@
 package com.abelium.inatrace.components.currencies;
 
+import com.abelium.inatrace.api.errors.ApiException;
 import com.abelium.inatrace.components.codebook.currencies.CurrencyTypeService;
 import com.abelium.inatrace.components.codebook.currencies.CurrencyUpdateScheduler;
 import com.abelium.inatrace.components.common.TokenService;
+import com.abelium.inatrace.components.currencies.provider.ExchangeRateService;
+import com.abelium.inatrace.components.currencies.provider.frankfurter.FrankfurterExchangeRateProvider;
+import com.abelium.inatrace.components.currencies.provider.legacy.LegacyExchangeRateProvider;
 import com.abelium.inatrace.db.entities.codebook.CurrencyType;
 import com.abelium.inatrace.db.entities.common.User;
 import com.abelium.inatrace.support.AbstractMySqlIntegrationTest;
@@ -52,7 +56,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /** Exercises the real clients and committed database state against a synthetic provider. */
-@SpringBootTest
+@SpringBootTest(properties = {
+        "INAtrace.exchangerate.provider=legacy",
+        "INAtrace.exchangerate.fallback.enabled=false"
+})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Timeout(45)
@@ -60,6 +67,9 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
     private static final Date DATE = Date.from(LocalDate.of(2024, 4, 1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
     @Autowired private CurrencyService currencyService;
     @Autowired private CurrencyTypeService currencyTypes;
+    @Autowired private LegacyExchangeRateProvider legacyProvider;
+    @Autowired private FrankfurterExchangeRateProvider frankfurterProvider;
+    @Autowired private ExchangeRateService exchangeRateService;
     @Autowired private EntityManager em;
     @Autowired private PlatformTransactionManager transactions;
     @Autowired private TokenService tokenService;
@@ -84,11 +94,8 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
     private HttpServer server;
     private ExecutorService executor;
     private Object originalCurrencyUrl;
-    private Object originalTypeUrl;
     private Object originalCurrencyKey;
-    private Object originalTypeKey;
     private Object originalCurrencyTimeout;
-    private Object originalTypeTimeout;
     private Long ownedUserId;
 
     @BeforeEach
@@ -114,18 +121,12 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
         server.createContext("/v1/", this::handle);
         server.start();
         String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
-        originalCurrencyUrl = ReflectionTestUtils.getField(currencyService, "baseURL");
-        originalTypeUrl = ReflectionTestUtils.getField(currencyTypes, "baseURL");
-        originalCurrencyKey = ReflectionTestUtils.getField(currencyService, "apiKey");
-        originalTypeKey = ReflectionTestUtils.getField(currencyTypes, "apiKey");
-        originalCurrencyTimeout = ReflectionTestUtils.getField(currencyService, "requestTimeoutMs");
-        originalTypeTimeout = ReflectionTestUtils.getField(currencyTypes, "requestTimeoutMs");
-        ReflectionTestUtils.setField(currencyService, "baseURL", url);
-        ReflectionTestUtils.setField(currencyTypes, "baseURL", url);
-        ReflectionTestUtils.setField(currencyService, "apiKey", "synthetic-key");
-        ReflectionTestUtils.setField(currencyTypes, "apiKey", "synthetic-key");
-        ReflectionTestUtils.setField(currencyService, "requestTimeoutMs", 1000L);
-        ReflectionTestUtils.setField(currencyTypes, "requestTimeoutMs", 1000L);
+        originalCurrencyUrl = ReflectionTestUtils.getField(legacyProvider, "baseURL");
+        originalCurrencyKey = ReflectionTestUtils.getField(legacyProvider, "apiKey");
+        originalCurrencyTimeout = ReflectionTestUtils.getField(legacyProvider, "requestTimeoutMs");
+        ReflectionTestUtils.setField(legacyProvider, "baseURL", url);
+        ReflectionTestUtils.setField(legacyProvider, "apiKey", "synthetic-key");
+        ReflectionTestUtils.setField(legacyProvider, "requestTimeoutMs", 1000L);
     }
 
     @AfterEach
@@ -133,12 +134,9 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
         if (responseGate != null) responseGate.countDown();
         if (server != null) server.stop(0);
         if (executor != null) executor.shutdownNow();
-        if (originalCurrencyUrl != null) ReflectionTestUtils.setField(currencyService, "baseURL", originalCurrencyUrl);
-        if (originalTypeUrl != null) ReflectionTestUtils.setField(currencyTypes, "baseURL", originalTypeUrl);
-        if (originalCurrencyKey != null) ReflectionTestUtils.setField(currencyService, "apiKey", originalCurrencyKey);
-        if (originalTypeKey != null) ReflectionTestUtils.setField(currencyTypes, "apiKey", originalTypeKey);
-        if (originalCurrencyTimeout != null) ReflectionTestUtils.setField(currencyService, "requestTimeoutMs", originalCurrencyTimeout);
-        if (originalTypeTimeout != null) ReflectionTestUtils.setField(currencyTypes, "requestTimeoutMs", originalTypeTimeout);
+        if (originalCurrencyUrl != null) ReflectionTestUtils.setField(legacyProvider, "baseURL", originalCurrencyUrl);
+        if (originalCurrencyKey != null) ReflectionTestUtils.setField(legacyProvider, "apiKey", originalCurrencyKey);
+        if (originalCurrencyTimeout != null) ReflectionTestUtils.setField(legacyProvider, "requestTimeoutMs", originalCurrencyTimeout);
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             if (ownedUserId != null) {
                 em.createQuery("delete from User u where u.id = :id").setParameter("id", ownedUserId).executeUpdate();
@@ -152,7 +150,7 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
     }
 
     @Test
-    void historicalMissPersistsRatesThenCacheAndSameCurrencyAvoidNetwork() {
+    void historicalMissPersistsRatesThenCacheAndSameCurrencyAvoidNetwork() throws Exception {
         assertEquals(0, new BigDecimal("20.000000").compareTo(currencyService.convertAtDate(currencyA, currencyB, new BigDecimal("10"), DATE)));
         assertEquals(1, requests.size());
         assertTrue(requests.get(0).startsWith("/v1/2024-04-01?"));
@@ -165,7 +163,7 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
     }
 
     @Test
-    void divisionUsesSixPlaceHalfUpBeforeConversion() {
+    void divisionUsesSixPlaceHalfUpBeforeConversion() throws Exception {
         historical = rates("3", "4");
         assertEquals(0, new BigDecimal("1.333332").compareTo(currencyService.convertAtDate(currencyA, currencyB, BigDecimal.ONE, DATE)));
         assertEquals(1, requests.size());
@@ -205,11 +203,16 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
     }
 
     @Test
-    void defaultProviderConfigurationIsPresentInBothSpringBeans() {
+    void providerConfigurationIsInjectedIntoLegacyAndFrankfurterBeans() {
         assertEquals("http://api.exchangeratesapi.io/v1", originalCurrencyUrl);
-        assertEquals(originalCurrencyUrl, originalTypeUrl);
+        assertEquals("none", originalCurrencyKey);
         assertEquals(30000L, originalCurrencyTimeout);
-        assertEquals(originalCurrencyTimeout, originalTypeTimeout);
+        assertEquals("https://api.frankfurter.dev/v2",
+                ReflectionTestUtils.getField(frankfurterProvider, "baseURL"));
+        assertEquals(30000L,
+                ReflectionTestUtils.getField(frankfurterProvider, "requestTimeoutMs"));
+        assertEquals("legacy", ReflectionTestUtils.getField(exchangeRateService, "configuredProvider"));
+        assertEquals(Boolean.FALSE, ReflectionTestUtils.getField(exchangeRateService, "fallbackEnabled"));
     }
 
     @Test
@@ -245,12 +248,12 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"null", "0", "-1"})
-    void historicalConversionPersistsValidRateWhenAnotherIsInvalid(String invalidRate) {
+    void historicalConversionPersistsValidRateWhenAnotherIsInvalid(String invalidRate) throws Exception {
         historical = rates("2", invalidRate);
         assertEquals(0, new BigDecimal("6").compareTo(
                 currencyService.convertAtDate("EUR", currencyA, new BigDecimal("3"), DATE)));
         assertEquals(1, countRates());
-        assertThrows(RuntimeException.class, () -> currencyService.convertAtDate("EUR", currencyB, BigDecimal.ONE, DATE));
+        assertThrows(ApiException.class, () -> currencyService.convertAtDate("EUR", currencyB, BigDecimal.ONE, DATE));
         assertEquals(1, countRates());
     }
 
@@ -260,7 +263,7 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
         currencyTypes.updateCurrencies();
         assertEquals(0, countRates());
         historical = rates("null", "0");
-        assertThrows(RuntimeException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
+        assertThrows(ApiException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
         assertEquals(0, countRates());
     }
 
@@ -329,11 +332,11 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"symbols", "latest"})
     void schedulerRecoversAfterEachRefreshRequestTimesOut(String endpoint) {
-        ReflectionTestUtils.setField(currencyTypes, "requestTimeoutMs", 300L);
+        ReflectionTestUtils.setField(legacyProvider, "requestTimeoutMs", 300L);
         gatePath = "/v1/" + endpoint;
         responseGate = new CountDownLatch(1);
         CurrencyUpdateScheduler scheduler = new CurrencyUpdateScheduler(currencyTypes);
-        Logger logger = (Logger) LoggerFactory.getLogger(CurrencyTypeService.class);
+        Logger logger = (Logger) LoggerFactory.getLogger(ExchangeRateService.class);
         ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();
         logger.addAppender(logs);
@@ -342,7 +345,7 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
             assertEquals(endpoint.equals("symbols") ? 2 : 0, countRates());
             assertEquals(2, requests.size());
             assertEquals(1, logs.list.stream().filter(event ->
-                    event.getFormattedMessage().contains("type=java.util.concurrent.TimeoutException")).count());
+                    event.getFormattedMessage().contains("failed during")).count());
         } finally {
             logger.detachAppender(logs);
             logs.stop();
@@ -350,17 +353,17 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
             responseGate = null;
             gatePath = null;
         }
-        ReflectionTestUtils.setField(currencyTypes, "requestTimeoutMs", 3000L);
+        ReflectionTestUtils.setField(legacyProvider, "requestTimeoutMs", 3000L);
         scheduler.updateCurrencies();
         assertEquals(2, countRates());
         assertEquals(4, requests.size());
     }
 
     @Test
-    void providerErrorsAndInvalidRatesDoNotPersistAndCanRecover() {
+    void providerErrorsAndInvalidRatesDoNotPersistAndCanRecover() throws Exception {
         for (int failureStatus : List.of(401, 429, 500)) {
             status = failureStatus;
-            assertThrows(RuntimeException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
+            assertThrows(ApiException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
             assertEquals(0, countRates());
         }
         status = 200;
@@ -368,7 +371,7 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
                 rates("2", "4").replace("2024-04-01", "2024-04-02"),
                 rates("2", "4").replace("\"base\":\"EUR\"", "\"base\":\"USD\""))) {
             historical = invalid;
-            assertThrows(RuntimeException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
+            assertThrows(ApiException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
             assertEquals(0, countRates());
         }
         historical = rates("2", "4");
@@ -377,9 +380,9 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
     }
 
     @Test
-    void missingRequestedCurrencyDoesNotCommitPartialHistoricalRates() {
+    void missingRequestedCurrencyDoesNotCommitPartialHistoricalRates() throws Exception {
         historical = "{\"success\":true,\"base\":\"EUR\",\"date\":\"2024-04-01\",\"rates\":{\"" + currencyB + "\":4}}";
-        assertThrows(RuntimeException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
+        assertThrows(ApiException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
         assertEquals(0, countRates());
         historical = rates("2", "4");
         assertEquals(0, new BigDecimal("2").compareTo(currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE)));
@@ -387,14 +390,14 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
 
     @Test
     void providerErrorsDoNotExposeKeyOrUpstreamPayloadInReviewedLogs() {
-        Logger logger = (Logger) LoggerFactory.getLogger(CurrencyService.class);
+        Logger logger = (Logger) LoggerFactory.getLogger(ExchangeRateService.class);
         ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();
         logger.addAppender(logs);
         try {
             status = 401;
             historical = "{\"error\":\"synthetic-upstream-body\"}";
-            RuntimeException error = assertThrows(RuntimeException.class,
+            ApiException error = assertThrows(ApiException.class,
                     () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
             assertFalse(String.valueOf(error.getMessage()).contains("synthetic-key"));
             assertFalse(String.valueOf(error.getMessage()).contains("synthetic-upstream-body"));
@@ -408,7 +411,7 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
 
     @Test
     void refreshErrorsDoNotExposeKeyOrUpstreamPayloadInReviewedLogs() {
-        Logger logger = (Logger) LoggerFactory.getLogger(CurrencyTypeService.class);
+        Logger logger = (Logger) LoggerFactory.getLogger(ExchangeRateService.class);
         ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();
         logger.addAppender(logs);
@@ -447,7 +450,8 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
         historical = "{\"error\":\"synthetic-upstream-body\"}";
         var failed = mockMvc.perform(get("/api/chain/currency/convert/1/EUR/to/" + currencyA + "/on/2024-04-01")
                 .cookie(cookie)).andReturn().getResponse();
-        assertEquals(500, failed.getStatus());
+        assertEquals(503, failed.getStatus());
+        assertTrue(failed.getContentAsString().contains("UPSTREAM_HTTP_ERROR"));
         assertFalse(failed.getContentAsString().contains("synthetic-key"));
         assertFalse(failed.getContentAsString().contains("synthetic-upstream-body"));
         assertEquals(200, mockMvc.perform(get("/api/user/profile").cookie(cookie)).andReturn().getResponse().getStatus());
@@ -468,24 +472,24 @@ class CurrencyProviderContractTest extends AbstractMySqlIntegrationTest {
     }
 
     @Test
-    void delayedHistoricalRequestTimesOutAndLaterCallRecovers() {
-        ReflectionTestUtils.setField(currencyService, "requestTimeoutMs", 200L);
+    void delayedHistoricalRequestTimesOutAndLaterCallRecovers() throws Exception {
+        ReflectionTestUtils.setField(legacyProvider, "requestTimeoutMs", 200L);
         responseGate = new CountDownLatch(1);
         try {
-            assertThrows(RuntimeException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
+            assertThrows(ApiException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
             assertEquals(0, countRates());
         } finally {
             responseGate.countDown();
             responseGate = null;
         }
-        ReflectionTestUtils.setField(currencyService, "requestTimeoutMs", 3000L);
+        ReflectionTestUtils.setField(legacyProvider, "requestTimeoutMs", 3000L);
         assertEquals(0, new BigDecimal("2").compareTo(currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE)));
     }
 
     @Test
-    void closedProviderSocketDoesNotPersistAndLaterRequestRecovers() {
+    void closedProviderSocketDoesNotPersistAndLaterRequestRecovers() throws Exception {
         closeConnection = true;
-        assertThrows(RuntimeException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
+        assertThrows(ApiException.class, () -> currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE));
         assertEquals(0, countRates());
         closeConnection = false;
         assertEquals(0, new BigDecimal("2").compareTo(currencyService.convertAtDate("EUR", currencyA, BigDecimal.ONE, DATE)));
