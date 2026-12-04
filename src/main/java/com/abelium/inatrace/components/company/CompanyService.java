@@ -1094,23 +1094,40 @@ public class CompanyService extends BaseService {
 
 	@Transactional
 	public ApiUserCustomer addUserCustomer(Long companyId, ApiUserCustomer apiUserCustomer, CustomUserDetails user, Language language) throws ApiException {
-		return addUserCustomer(companyId, apiUserCustomer, user, language, false);
+		return addUserCustomer(companyId, apiUserCustomer, user, language, null);
+	}
+
+	@Transactional
+	public ApiUserCustomer addUserCustomer(Long companyId, ApiUserCustomer apiUserCustomer, CustomUserDetails user, Language language,
+										   String clientRequestId) throws ApiException {
+		return addUserCustomer(companyId, apiUserCustomer, user, language, false, clientRequestId);
 	}
 
 	@Transactional
 	public ApiUserCustomer addImportedUserCustomer(Long companyId, ApiUserCustomer apiUserCustomer, CustomUserDetails user, Language language) throws ApiException {
-		return addUserCustomer(companyId, apiUserCustomer, user, language, true);
+		return addUserCustomer(companyId, apiUserCustomer, user, language, true, null);
 	}
 
-	private ApiUserCustomer addUserCustomer(Long companyId, ApiUserCustomer apiUserCustomer, CustomUserDetails user, Language language, boolean imported) throws ApiException {
+	private ApiUserCustomer addUserCustomer(Long companyId, ApiUserCustomer apiUserCustomer, CustomUserDetails user, Language language,
+											boolean imported, String clientRequestId) throws ApiException {
 
 		Company company = companyQueries.fetchCompany(companyId);
 		PermissionsUtil.checkUserIfCompanyEnrolled(company.getUsers().stream().toList(), user);
+
+		String idempotencyKey = normalizeClientRequestId(clientRequestId);
+		if (idempotencyKey != null) {
+			UserCustomer existing = findUserCustomerByClientRequestId(companyId, idempotencyKey);
+			if (existing != null) {
+				return companyApiTools.toApiUserCustomer(existing, user.getUserId(), language);
+			}
+		}
+
 		requireCountryInAddress(apiUserCustomer);
 		validatePlotCoordinates(apiUserCustomer.getPlots());
 
 		UserCustomer userCustomer = new UserCustomer();
 		userCustomer.setCompany(company);
+		userCustomer.setClientRequestId(idempotencyKey);
 		userCustomer.setFarmerCompanyInternalId(apiUserCustomer.getFarmerCompanyInternalId());
 		userCustomer.setGender(apiUserCustomer.getGender());
 		userCustomer.setType(apiUserCustomer.getType());
@@ -1254,7 +1271,65 @@ public class CompanyService extends BaseService {
 			}
 		}
 
+		if (idempotencyKey != null) {
+			// Force the unique (company, client request id) check inside the service call, so a
+			// concurrent retry throws here and the controller can read the winning row.
+			em.flush();
+		}
+
 		return companyApiTools.toApiUserCustomer(userCustomer, user.getUserId(), language);
+	}
+
+	/**
+	 * Loads the farmer a retried request refers to. The caller is the controller fallback for a
+	 * concurrent duplicate-key insert, so this runs in its own transaction after the failed one
+	 * was rolled back.
+	 */
+	@Transactional
+	public ApiUserCustomer getUserCustomerByClientRequestId(Long companyId, String clientRequestId,
+														   CustomUserDetails user, Language language) throws ApiException {
+
+		Company company = companyQueries.fetchCompany(companyId);
+		PermissionsUtil.checkUserIfCompanyEnrolled(company.getUsers().stream().toList(), user);
+
+		UserCustomer existing = findUserCustomerByClientRequestId(companyId, normalizeClientRequestId(clientRequestId));
+		return existing == null ? null : companyApiTools.toApiUserCustomer(existing, user.getUserId(), language);
+	}
+
+	private UserCustomer findUserCustomerByClientRequestId(Long companyId, String clientRequestId) {
+		if (StringUtils.isBlank(clientRequestId)) {
+			return null;
+		}
+
+		List<UserCustomer> matches = em.createNamedQuery(
+						"UserCustomer.getUserCustomerByCompanyAndClientRequestId", UserCustomer.class)
+				.setParameter("companyId", companyId)
+				.setParameter("clientRequestId", clientRequestId)
+				.setMaxResults(1)
+				.getResultList();
+
+		return matches.isEmpty() ? null : matches.get(0);
+	}
+
+	/**
+	 * Empty keys are treated as absent so older clients keep their previous behaviour. The
+	 * database column is 64 characters wide, and a longer key is a client error instead of a
+	 * database error later in the request.
+	 */
+	private String normalizeClientRequestId(String clientRequestId) throws ApiException {
+		if (clientRequestId == null) {
+			return null;
+		}
+
+		String key = clientRequestId.trim();
+		if (key.isEmpty()) {
+			return null;
+		}
+		if (key.length() > 64) {
+			throw new ApiException(ApiStatus.INVALID_REQUEST, "Idempotency-Key must be at most 64 characters");
+		}
+
+		return key;
 	}
 
 	@Transactional
@@ -1691,11 +1766,31 @@ public class CompanyService extends BaseService {
 										  Language language,
 										  ApiPlot request) throws ApiException {
 
+		return createUserCustomerPlot(userCustomerId, user, language, request, null);
+	}
+
+	@Transactional
+	public ApiPlot createUserCustomerPlot(Long userCustomerId,
+										  CustomUserDetails user,
+										  Language language,
+										  ApiPlot request,
+										  String clientRequestId) throws ApiException {
+
 		UserCustomer userCustomer = fetchUserCustomer(userCustomerId);
 		PermissionsUtil.checkUserIfCompanyEnrolled(userCustomer.getCompany().getUsers().stream().toList(), user);
+
+		String idempotencyKey = normalizeClientRequestId(clientRequestId);
+		if (idempotencyKey != null) {
+			Plot existing = findPlotByClientRequestId(userCustomerId, idempotencyKey);
+			if (existing != null) {
+				return PlotMapper.toApiPlot(existing, language);
+			}
+		}
+
 		validatePlotCoordinates(List.of(request));
 
 		Plot plot = new Plot();
+		plot.setClientRequestId(idempotencyKey);
 		plot.setPlotName(request.getPlotName());
 		plot.setCrop(fetchProductType(request.getCrop().getId()));
 		plot.setNumberOfPlants(request.getNumberOfPlants());
@@ -1718,7 +1813,42 @@ public class CompanyService extends BaseService {
 
 		em.persist(plot);
 
+		if (idempotencyKey != null) {
+			// Force the unique (farmer, client request id) check inside the service call.
+			em.flush();
+		}
+
 		return PlotMapper.toApiPlot(plot, language);
+	}
+
+	/**
+	 * Loads the plot a retried request refers to. Used by the controller after a concurrent
+	 * duplicate-key insert rolled the creating transaction back.
+	 */
+	@Transactional
+	public ApiPlot getUserCustomerPlotByClientRequestId(Long userCustomerId, String clientRequestId,
+														CustomUserDetails user, Language language) throws ApiException {
+
+		UserCustomer userCustomer = fetchUserCustomer(userCustomerId);
+		PermissionsUtil.checkUserIfCompanyEnrolled(userCustomer.getCompany().getUsers().stream().toList(), user);
+
+		Plot existing = findPlotByClientRequestId(userCustomerId, normalizeClientRequestId(clientRequestId));
+		return existing == null ? null : PlotMapper.toApiPlot(existing, language);
+	}
+
+	private Plot findPlotByClientRequestId(Long farmerId, String clientRequestId) {
+		if (StringUtils.isBlank(clientRequestId)) {
+			return null;
+		}
+
+		List<Plot> matches = em.createNamedQuery(
+						"Plot.getPlotByFarmerAndClientRequestId", Plot.class)
+				.setParameter("farmerId", farmerId)
+				.setParameter("clientRequestId", clientRequestId)
+				.setMaxResults(1)
+				.getResultList();
+
+		return matches.isEmpty() ? null : matches.get(0);
 	}
 
 	@Transactional

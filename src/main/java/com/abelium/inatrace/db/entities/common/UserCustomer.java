@@ -13,6 +13,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 @Entity
+@Table(indexes = @Index(name = "uk_usercustomer_company_client_request",
+		columnList = "company_id, client_request_id", unique = true))
 @BatchSize(size = 64)
 @NamedQueries({
 	@NamedQuery(name = "UserCustomer.getUserCustomerByCompanyIdAndType",
@@ -21,6 +23,8 @@ import java.util.Set;
 			    query = "SELECT u FROM UserCustomer u WHERE u.company.id = :companyId AND u.name = :name AND u.surname = :surname AND u.userCustomerLocation.address.city = :city"),
 	@NamedQuery(name = "UserCustomer.getUserCustomerByCompanyAndInternalId",
 			    query = "SELECT u FROM UserCustomer u WHERE u.company.id = :companyId AND u.farmerCompanyInternalId = :internalId"),
+	@NamedQuery(name = "UserCustomer.getUserCustomerByCompanyAndClientRequestId",
+			    query = "SELECT u FROM UserCustomer u WHERE u.company.id = :companyId AND u.clientRequestId = :clientRequestId"),
 	@NamedQuery(name = "UserCustomer.countCompanyFarmers",
 			    query = "SELECT COUNT(u) FROM UserCustomer u WHERE u.company.id = :companyId AND u.type = com.abelium.inatrace.types.UserCustomerType.FARMER")
 })
@@ -43,7 +47,13 @@ public class UserCustomer extends BaseEntity {
 	 */
 	@Column(length = Lengths.DEFAULT)
 	private String farmerCompanyInternalId;
-	
+
+	/**
+	 * Client-generated key used to make retries of the same offline record idempotent.
+	 */
+	@Column(name = "client_request_id", length = 64)
+	private String clientRequestId;
+
 	/**
 	 * type (collector, farmer)
 	 */
@@ -141,6 +151,14 @@ public class UserCustomer extends BaseEntity {
 
 	public void setFarmerCompanyInternalId(String farmerCompanyInternalId) {
 		this.farmerCompanyInternalId = farmerCompanyInternalId;
+	}
+
+	public String getClientRequestId() {
+		return clientRequestId;
+	}
+
+	public void setClientRequestId(String clientRequestId) {
+		this.clientRequestId = clientRequestId;
 	}
 
 	public Product getProduct() {
