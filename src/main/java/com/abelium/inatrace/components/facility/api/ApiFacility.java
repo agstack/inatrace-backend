@@ -16,6 +16,9 @@ public class ApiFacility extends ApiBaseEntity {
 	@Schema(description = "Facility name")
 	private String name;
 
+	@Schema(description = "Company-configured display order; null means the default category/name order")
+	private Integer displayOrder;
+
 	@Schema(description = "Is collection facility")
 	private Boolean isCollectionFacility;
 
@@ -73,6 +76,14 @@ public class ApiFacility extends ApiBaseEntity {
 
 	public void setName(String name) {
 		this.name = name;
+	}
+
+	public Integer getDisplayOrder() {
+		return displayOrder;
+	}
+
+	public void setDisplayOrder(Integer displayOrder) {
+		this.displayOrder = displayOrder;
 	}
 
 	public Boolean getIsCollectionFacility() {
