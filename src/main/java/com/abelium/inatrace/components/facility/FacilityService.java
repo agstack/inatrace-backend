@@ -10,6 +10,7 @@ import com.abelium.inatrace.components.codebook.semiproduct.api.ApiSemiProduct;
 import com.abelium.inatrace.components.common.BaseService;
 import com.abelium.inatrace.components.company.CompanyQueries;
 import com.abelium.inatrace.components.facility.api.ApiFacility;
+import com.abelium.inatrace.components.facility.api.ApiFacilityOrderRequest;
 import com.abelium.inatrace.components.product.FinalProductService;
 import com.abelium.inatrace.components.product.api.ApiFinalProduct;
 import com.abelium.inatrace.components.value_chain.ValueChainService;
@@ -40,8 +41,10 @@ import org.springframework.stereotype.Service;
 import org.torpedoquery.jakarta.jpa.OnGoingLogicalCondition;
 import org.torpedoquery.jakarta.jpa.Torpedo;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -374,6 +377,64 @@ public class FacilityService extends BaseService {
 		return PaginationTools.createPaginatedResponse(em, request, () ->
 						listFacilitiesByCompanyQuery(companyId, semiProductId, finalProductId, language, true),
 				facility -> FacilityMapper.toApiFacility(facility, language));
+	}
+
+	/**
+	 * Persists the company-wide order of the active facilities shown in Processing.
+	 * Facilities omitted from the request keep no explicit order and therefore fall back
+	 * to the frontend's default category/name order after the configured ones.
+	 */
+	@Transactional
+	public List<ApiFacility> reorderFacilities(Long companyId, ApiFacilityOrderRequest request,
+											   CustomUserDetails user, Language language) throws ApiException {
+
+		Company company = companyQueries.fetchCompany(companyId);
+		PermissionsUtil.checkUserIfCompanyEnrolledAndAdminOrSystemAdmin(company.getUsers().stream().toList(), user);
+
+		if (request == null || request.getFacilityIds() == null) {
+			throw new ApiException(ApiStatus.INVALID_REQUEST, "facilityIds is required");
+		}
+
+		List<Long> requestedIds = request.getFacilityIds();
+		if (requestedIds.stream().anyMatch(Objects::isNull)) {
+			throw new ApiException(ApiStatus.INVALID_REQUEST, "facilityIds must not contain null");
+		}
+		if (new HashSet<>(requestedIds).size() != requestedIds.size()) {
+			throw new ApiException(ApiStatus.INVALID_REQUEST, "facilityIds must not contain duplicates");
+		}
+
+		List<Facility> activeFacilities = em.createQuery(
+						"SELECT DISTINCT f FROM Facility f JOIN f.facilityTranslations t "
+								+ "WHERE f.company.id = :companyId AND (f.isDeactivated IS NULL OR f.isDeactivated = false) "
+								+ "AND t.language = :language", Facility.class)
+				.setParameter("companyId", companyId)
+				.setParameter("language", language)
+				.getResultList();
+
+		Map<Long, Facility> byId = activeFacilities.stream()
+				.collect(Collectors.toMap(Facility::getId, facility -> facility));
+
+		for (Long id : requestedIds) {
+			if (!byId.containsKey(id)) {
+				throw new ApiException(ApiStatus.INVALID_REQUEST, "Invalid or inactive facility ID: " + id);
+			}
+		}
+
+		for (Facility facility : activeFacilities) {
+			facility.setDisplayOrder(null);
+		}
+		int position = 0;
+		for (Long id : requestedIds) {
+			byId.get(id).setDisplayOrder(position++);
+		}
+
+		em.flush();
+
+		return activeFacilities.stream()
+				.sorted(Comparator.comparing(Facility::getDisplayOrder, Comparator.nullsLast(Integer::compareTo))
+						.thenComparing(Facility::getId))
+				.map(facility -> FacilityMapper.toApiFacility(facility, language))
+				.collect(Collectors.toList());
 	}
 
 	private Facility listFacilitiesByCompanyQuery(Long companyId, Long semiProductId, Long finalProductId, Language language, Boolean activated) {

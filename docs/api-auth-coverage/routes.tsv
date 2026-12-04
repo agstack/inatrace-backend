@@ -176,6 +176,7 @@ POST	/api/user/reset_password	UserController#resetPassword
 PUT	/api/chain/currency-type/{id}/disable	CurrencyTypeController#disableCurrency
 PUT	/api/chain/currency-type/{id}/enable	CurrencyTypeController#enableCurrency
 PUT	/api/chain/facility	FacilityController#createOrUpdateFacility
+PUT	/api/chain/facility/order/company/{companyId}	FacilityController#reorderFacilities
 PUT	/api/chain/facility-type	FacilityTypeController#createOrUpdateFacilityType
 PUT	/api/chain/facility/{id}/activate	FacilityController#activateFacility
 PUT	/api/chain/facility/{id}/deactivate	FacilityController#deactivateFacility
