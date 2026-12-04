@@ -12,6 +12,10 @@ import java.util.*;
  * @author Pece Adjievski, Sunesis d.o.o.
  */
 @Entity
+@Table(indexes = @Index(name = "uk_plot_farmer_client_request",
+		columnList = "farmer_id, client_request_id", unique = true))
+@NamedQuery(name = "Plot.getPlotByFarmerAndClientRequestId",
+		query = "SELECT p FROM Plot p WHERE p.farmer.id = :farmerId AND p.clientRequestId = :clientRequestId")
 public class Plot extends BaseEntity {
 
 	@Column
@@ -31,6 +35,12 @@ public class Plot extends BaseEntity {
 
 	@Column
 	private String geoId;
+
+	/**
+	 * Client-generated key used to make retries of the same offline plot idempotent.
+	 */
+	@Column(name = "client_request_id", length = 64)
+	private String clientRequestId;
 
 	@Column
 	private Date organicStartOfTransition;
@@ -94,6 +104,14 @@ public class Plot extends BaseEntity {
 
 	public void setGeoId(String geoId) {
 		this.geoId = geoId;
+	}
+
+	public String getClientRequestId() {
+		return clientRequestId;
+	}
+
+	public void setClientRequestId(String clientRequestId) {
+		this.clientRequestId = clientRequestId;
 	}
 
 	public Date getOrganicStartOfTransition() {

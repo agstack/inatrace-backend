@@ -24,6 +24,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import jakarta.persistence.PersistenceException;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
@@ -184,9 +185,27 @@ public class CompanyController {
             @AuthenticationPrincipal CustomUserDetails authUser,
             @Valid @Parameter(description = "Company ID", required = true) @PathVariable("companyId") Long companyId,
             @RequestHeader(value = "language", defaultValue = "EN", required = false) Language language,
+            @Parameter(description = "Client-generated idempotency key for an offline record retry",
+                    schema = @Schema(type = "string", maxLength = 64))
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody ApiUserCustomer request
     ) throws ApiException {
-        return new ApiResponse<>(companyService.addUserCustomer(companyId, request, authUser, language));
+        try {
+            return new ApiResponse<>(companyService.addUserCustomer(companyId, request, authUser, language, idempotencyKey));
+        } catch (PersistenceException e) {
+            // Two retries of the same offline record can pass the initial lookup together. The
+            // unique (company, client request id) index lets one insert win; the loser reads the
+            // committed row and answers with the same farmer instead of a duplicate or a 500.
+            if (idempotencyKey == null) {
+                throw e;
+            }
+            ApiUserCustomer existing = companyService.getUserCustomerByClientRequestId(
+                    companyId, idempotencyKey, authUser, language);
+            if (existing == null) {
+                throw e;
+            }
+            return new ApiResponse<>(existing);
+        }
     }
 
     @PutMapping(value = "/userCustomers/edit")
@@ -244,8 +263,23 @@ public class CompanyController {
             @AuthenticationPrincipal CustomUserDetails authUser,
             @Valid @Parameter(description = "User customer ID", required = true) @PathVariable("id") Long id,
             @RequestHeader(value = "language", defaultValue = "EN", required = false) Language language,
+            @Parameter(description = "Client-generated idempotency key for an offline record retry",
+                    schema = @Schema(type = "string", maxLength = 64))
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody ApiPlot request) throws ApiException {
-        return new ApiResponse<>(companyService.createUserCustomerPlot(id, authUser, language, request));
+        try {
+            return new ApiResponse<>(companyService.createUserCustomerPlot(id, authUser, language, request, idempotencyKey));
+        } catch (PersistenceException e) {
+            if (idempotencyKey == null) {
+                throw e;
+            }
+            ApiPlot existing = companyService.getUserCustomerPlotByClientRequestId(
+                    id, idempotencyKey, authUser, language);
+            if (existing == null) {
+                throw e;
+            }
+            return new ApiResponse<>(existing);
+        }
     }
 
     @PostMapping(value = "/userCustomers/{id}/plots/{plotId}/updateGeoID")

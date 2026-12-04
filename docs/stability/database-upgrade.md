@@ -34,6 +34,7 @@ and the representative stock/processing graph. It snapshots tables, columns,
 indexes, foreign keys and fixture markers, then permits only the reviewed
 Hibernate/Flyway delta: the document uploader column, its canonical named
 foreign key (after the cleanup migration removes any Hibernate duplicate), the
+idempotency columns and unique indexes on `UserCustomer` and `Plot`, the
 intended indexes, and the removal of all 28 obsolete unique indexes. The target preserves the graph
 through update, validate and restart; verifies the document-uploader
 column/FK/index, authentication-token expiration index, and the new
@@ -42,9 +43,12 @@ JPA writes for shared facility locations, stock, and processing metadata. The
 effective SQL plus custom-JPA Flyway resolver rejects pending migrations and
 validates the historical SQL checksums against current migration resources. A
 negative control changes a historical SQL checksum and verifies that validation
-fails. The five custom JPA delta migrations are checked by version, type and
+fails. The six custom JPA delta migrations are checked by version, type and
 script, with null checksums: the application's JPA resolver does not provide
-checksums for their contents. The country-coordinate migration is data-only and
+checksums for their contents. The idempotency migration is responsible for the
+nullable `client_request_id` columns and their unique indexes on `UserCustomer`
+and `Plot`; the columns are nullable so existing rows and older clients remain
+valid. The country-coordinate migration is data-only and
 does not add a schema delta. This test does not claim checksum protection for
 those Java migration bodies. The full source history is hashed as ordered rows,
 with a negative control covering the last row; it is not limited by MySQL's
