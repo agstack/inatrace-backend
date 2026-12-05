@@ -47,6 +47,16 @@ contexts; the regular suite may use its own separate shared container and cached
 contexts. On the local 2026-10-19 implementation run, the focused test method took
 approximately 19 seconds; timing varies with image availability and hardware.
 
+## PostgreSQL
+
+`PostgreSqlFreshInstallTest` covers the equivalent fresh-install bootstrap on
+PostgreSQL 18. Hibernate creates the schema, the common and PostgreSQL
+migrations run, the test compares a reviewed table inventory in
+`src/test/resources/db/postgresql/expected-tables.txt`, checks selected indexes
+and reference data, and restarts with `ddl-auto=validate`. It is skipped unless
+`INATRACE_TEST_DB=postgresql`; CI runs it in a focused step. A reviewed
+PostgreSQL schema snapshot is still a follow-up.
+
 ## Scope and limitations
 
 This checks the supported hybrid Hibernate/Flyway startup. Because Hibernate

@@ -46,6 +46,12 @@ jobs:
           REVISION: ${{ inputs.revision }}
         run: mvn -B --no-transfer-progress ${REVISION:+-Drevision="$REVISION"} verify
 
+      - name: PostgreSQL fresh-install test
+        # The default suite runs MySQL; this focused step exercises the PostgreSQL bootstrap.
+        env:
+          INATRACE_TEST_DB: postgresql
+        run: mvn -B --no-transfer-progress -Dtest=PostgreSqlFreshInstallTest test
+
       - name: Upload OpenAPI contract artifact
         if: always()
         uses: actions/upload-artifact@v4
