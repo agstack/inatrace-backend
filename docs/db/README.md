@@ -7,9 +7,10 @@ the test installation, not an existing production database.
 
 The PostgreSQL fresh-install coverage lives in
 `PostgreSqlFreshInstallTest`: it runs the Hibernate-then-Flyway bootstrap on
-PostgreSQL 18, asserts the table/index/country counts and restarts with
-`ddl-auto=validate`. A reviewed PostgreSQL schema snapshot baseline is a
-follow-up; the MySQL snapshot remains the reviewed baseline.
+PostgreSQL 18, compares the reviewed table inventory, asserts selected indexes
+and reference data, and restarts with `ddl-auto=validate`. A reviewed
+PostgreSQL schema snapshot baseline is a follow-up; the MySQL snapshot remains
+the reviewed baseline.
 
 Migrations live in `db/migrations/common` (portable), `db/migrations/mysql`
 (MySQL dynamic SQL) and `db/migrations/postgresql` (PostgreSQL-only). A fresh
@@ -20,9 +21,11 @@ so that folder only documents why no equivalent migration is needed.
 
 `PostgreSqlFreshInstallTest` starts PostgreSQL 18 without the `unaccent`
 extension, lets the startup check create it, runs the Hibernate-then-Flyway
-bootstrap using `db/migrations/postgresql` and `db/migrations/common`, asserts
-the expected tables, indexes and reference data, and restarts with
-`ddl-auto=validate`. It is skipped unless `INATRACE_TEST_DB=postgresql`.
+bootstrap using `db/migrations/postgresql` and `db/migrations/common`, compares
+the reviewed inventory in `src/test/resources/db/postgresql/expected-tables.txt`,
+asserts selected indexes and reference data, and restarts with
+`ddl-auto=validate`. It is skipped unless `INATRACE_TEST_DB=postgresql`; CI runs
+it in a focused step with that variable.
 
 A reviewed PostgreSQL schema snapshot is a follow-up; the reviewed schema
 baseline remains `schema-snapshot.json` for MySQL.
