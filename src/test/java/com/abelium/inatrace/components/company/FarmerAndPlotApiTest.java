@@ -1,6 +1,7 @@
 package com.abelium.inatrace.components.company;
 
 import com.abelium.inatrace.support.AbstractMySqlIntegrationTest;
+import com.abelium.inatrace.support.DeliveryExportSqlObserver;
 import com.abelium.inatrace.components.common.TokenService;
 import com.abelium.inatrace.components.agstack.AgStackClientService;
 import com.abelium.inatrace.components.agstack.AgStackClientTokenManager;
@@ -946,6 +947,54 @@ class FarmerAndPlotApiTest extends AbstractMySqlIntegrationTest {
 	}
 
 	// ------------------------------------------------------------------ the bulk export
+	@Test
+	void farmerExportBatchesQueriesAndPreservesEachPlot() throws Exception {
+		Company company = em.find(Company.class, acmeId);
+		Country country = em.find(Country.class, rwandaId);
+		ProductType crop = em.find(ProductType.class, coffeeProductTypeId);
+		java.util.Map<Long, Long> expectedPlots = new java.util.HashMap<>();
+		for (int i = 0; i < 70; i++) {
+			UserCustomer farmer = farmer(company, "Batch", "Farmer" + i, country, crop);
+			Plot plot = plot(farmer, crop, "Batch plot " + i, "batch-geo-" + i);
+			em.flush();
+			expectedPlots.put(farmer.getId(), plot.getId());
+		}
+		em.clear();
+		MvcResult result;
+		int statements;
+		try (var sample = DeliveryExportSqlObserver.start()) {
+			result = mockMvc.perform(get("/api/company/userCustomers/" + acmeId + "/exportFarmerData")
+					.cookie(aliceSession)).andReturn();
+			statements = sample.statements();
+		}
+		assertEquals(200, result.getResponse().getStatus(), body(result));
+		assertTrue(statements < 90, "export should batch queries across farmers; observed " + statements);
+		boolean foundGeoJson = false;
+		boolean foundWorkbook = false;
+		try (ZipInputStream entries = new ZipInputStream(new ByteArrayInputStream(result.getResponse().getContentAsByteArray()))) {
+			ZipEntry entry;
+			while ((entry = entries.getNextEntry()) != null) {
+				byte[] contents = entries.readAllBytes();
+				if (entry.getName().equals("geodata.geojson")) {
+					foundGeoJson = true;
+					var features = FeatureCollection.fromJson(new String(contents, StandardCharsets.UTF_8)).features();
+					for (var feature : features) {
+						Long farmerId = feature.getNumberProperty("farmerID").longValue();
+						if (expectedPlots.containsKey(farmerId)) {
+							assertEquals(expectedPlots.remove(farmerId), feature.getNumberProperty("plotID").longValue());
+						}
+					}
+				} else if (entry.getName().equals("farmers.xlsx")) {
+					foundWorkbook = true;
+					try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(contents))) {
+						assertTrue(workbook.getSheetAt(0).getPhysicalNumberOfRows() >= 72);
+					}
+				}
+			}
+		}
+		assertTrue(expectedPlots.isEmpty(), "every farmer's plot should be exported");
+		assertTrue(foundGeoJson && foundWorkbook);
+	}
 
 	@Test
 	@DisplayName("Alice can export her own company's farmer data")
