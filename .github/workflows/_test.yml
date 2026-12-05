@@ -54,3 +54,13 @@ jobs:
           path: target/api-contract/
           retention-days: 14
           if-no-files-found: warn
+
+      # Informational: if the suite fails before verify, the report may be absent.
+      - name: Upload backend coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: target/site/jacoco
+          retention-days: 14
+          if-no-files-found: warn
