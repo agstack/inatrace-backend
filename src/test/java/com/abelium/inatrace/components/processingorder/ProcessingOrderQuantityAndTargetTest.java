@@ -239,6 +239,71 @@ class ProcessingOrderQuantityAndTargetTest extends AbstractMySqlIntegrationTest 
     }
 
     @Test
+    void updateCannotReduceOutputBelowUsedQuantity() throws Exception {
+        MvcResult created = putProcessingOrder(processingOrderBody(
+                processingActionId, null, null, output("OUT-USED", new BigDecimal("45.00"))));
+        assertEquals(200, created.getResponse().getStatus(), created.getResponse().getContentAsString());
+        long processingOrderId = responseId(created);
+        StockOrder output = stockOrderByIdentifier("OUT-USED");
+        Long outputId = output.getId();
+        long transactionId = em.createQuery(
+                        "SELECT t.id FROM Transaction t WHERE t.targetProcessingOrder.id = :id", Long.class)
+                .setParameter("id", processingOrderId)
+                .getSingleResult();
+        markUsed(output, "45.00", "35.00");
+
+        String updated = output(outputId, "OUT-USED", new BigDecimal("5.00"),
+                new BigDecimal("45.00"), new BigDecimal("35.00"));
+        MvcResult result = putProcessingOrder(processingOrderBody(
+                processingActionId, processingOrderId, transactionId, updated));
+
+        assertEquals(400, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+        assertTrue(result.getResponse().getContentAsString()
+                .contains("Cannot reduce total quantity below already used quantity"));
+
+        em.clear();
+        StockOrder unchanged = em.find(StockOrder.class, outputId);
+        assertEquals(0, new BigDecimal("45.00").compareTo(unchanged.getTotalQuantity()));
+        assertEquals(0, new BigDecimal("35.00").compareTo(unchanged.getAvailableQuantity()));
+    }
+
+    @Test
+    void updateAtOrAboveUsedQuantityIsAllowed() throws Exception {
+        MvcResult created = putProcessingOrder(processingOrderBody(
+                processingActionId, null, null, output("OUT-USED-OK", new BigDecimal("45.00"))));
+        assertEquals(200, created.getResponse().getStatus(), created.getResponse().getContentAsString());
+        long processingOrderId = responseId(created);
+        StockOrder output = stockOrderByIdentifier("OUT-USED-OK");
+        Long outputId = output.getId();
+        long transactionId = em.createQuery(
+                        "SELECT t.id FROM Transaction t WHERE t.targetProcessingOrder.id = :id", Long.class)
+                .setParameter("id", processingOrderId)
+                .getSingleResult();
+        markUsed(output, "45.00", "35.00");
+
+        String updated = output(outputId, "OUT-USED-OK", new BigDecimal("20.00"),
+                new BigDecimal("45.00"), new BigDecimal("35.00"));
+        MvcResult result = putProcessingOrder(processingOrderBody(
+                processingActionId, processingOrderId, transactionId, updated));
+
+        assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+        em.flush();
+        em.clear();
+        StockOrder updatedOutput = em.find(StockOrder.class, outputId);
+        assertEquals(0, new BigDecimal("20.00").compareTo(updatedOutput.getTotalQuantity()),
+                "total=" + updatedOutput.getTotalQuantity());
+        assertEquals(0, new BigDecimal("10.00").compareTo(updatedOutput.getAvailableQuantity()),
+                "available=" + updatedOutput.getAvailableQuantity());
+    }
+
+    private void markUsed(StockOrder output, String fulfilled, String available) {
+        output.setFulfilledQuantity(new BigDecimal(fulfilled));
+        output.setAvailableQuantity(new BigDecimal(available));
+        em.flush();
+        em.clear();
+    }
+
+    @Test
     void transferRejectsMismatchedInputsAndTargets() throws Exception {
         String oneTarget = "{\"identifier\":\"TRANSFER-ONE\"}";
         String twoTargets = oneTarget + ",{\"identifier\":\"TRANSFER-TWO\"}";
@@ -354,13 +419,23 @@ class ProcessingOrderQuantityAndTargetTest extends AbstractMySqlIntegrationTest 
     }
 
     private String output(Long id, String identifier, BigDecimal quantity, Long semiProductId) {
+        return output(id, identifier, quantity, quantity, quantity, semiProductId);
+    }
+
+    private String output(Long id, String identifier, BigDecimal total, BigDecimal fulfilled,
+                          BigDecimal available) {
+        return output(id, identifier, total, fulfilled, available, outputSemiProductId);
+    }
+
+    private String output(Long id, String identifier, BigDecimal total, BigDecimal fulfilled,
+                          BigDecimal available, Long semiProductId) {
         String idField = id == null ? "" : "\"id\":" + id + ",";
         return """
                 {%s"identifier":"%s","orderType":"PROCESSING_ORDER","company":{"id":%d},
                  "facility":{"id":%d},"semiProduct":{"id":%d},
                  "totalQuantity":%s,"fulfilledQuantity":%s,"availableQuantity":%s}
                 """.formatted(idField, identifier, companyId, facilityId, semiProductId,
-                quantity.toPlainString(), quantity.toPlainString(), quantity.toPlainString());
+                total.toPlainString(), fulfilled.toPlainString(), available.toPlainString());
     }
 
     private Long responseId(MvcResult result) throws Exception {
