@@ -1,7 +1,7 @@
 package com.abelium.inatrace.tools.documents;
 
+import org.apache.poi.ooxml.POIXMLDocumentPart;
 import org.apache.poi.openxml4j.opc.PackagePart;
-import org.apache.poi.openxml4j.opc.PackagingURIHelper;
 import org.apache.poi.wp.usermodel.HeaderFooterType;
 import org.apache.poi.xwpf.usermodel.Document;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
@@ -13,21 +13,25 @@ import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableCell;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTAltChunk;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBookmark;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -306,33 +310,109 @@ class DocxDocumentCreatorTest {
 
     @Test
     void createsHtmlAltChunkWithExpectedPart() throws Exception {
-        byte[] template = template(doc -> {
-            bookmark(doc.createParagraph(), "htmlOne", 1);
-            bookmark(doc.createParagraph(), "htmlTwo", 2);
-            // The altChunk insertion did not return in the synthetic case where the
-            // HTML bookmark was the last paragraph; a trailing paragraph keeps this
-            // test bounded. The exact trigger, any deployment impact and a corrective
-            // change are tracked in #226.
-            textRun(doc.createParagraph(), "end");
-        });
-        HtmlForm form = new HtmlForm(template);
-        form.htmlOne = "<p><b>first</b></p>";
-        form.htmlTwo = "<p><i>second</i></p>";
-
-        byte[] result = fill(form);
+        byte[] result = fillInSubprocess("supported-following");
 
         try (XWPFDocument doc = read(result)) {
             var chunks = doc.getDocument().getBody().getAltChunkList();
             assertEquals(2, chunks.size());
             assertFalse(chunks.get(0).getId().equals(chunks.get(1).getId()));
-            for (var chunk : chunks) {
-                var related = doc.getRelationById(chunk.getId());
-                assertNotNull(related, "altChunk must resolve to a package relationship");
-                assertEquals("/word/" + chunk.getId() + ".xhtml",
-                        related.getPackagePart().getPartName().getName());
-            }
-            assertTrue(partText(doc, chunks.get(0).getId()).contains("<p><b>first</b></p>"));
-            assertTrue(partText(doc, chunks.get(1).getId()).contains("<p><i>second</i></p>"));
+            assertHtmlChunk(doc, chunks.get(0), "<p><b>first</b></p>");
+            assertHtmlChunk(doc, chunks.get(1), "<p><i>second</i></p>");
+        }
+    }
+
+    @Test
+    void createsBodyHtmlAltChunkWithoutFollowingBlock() throws Exception {
+        byte[] result = fillInSubprocess("body-no-section");
+
+        try (XWPFDocument doc = read(result)) {
+            var chunks = doc.getDocument().getBody().getAltChunkList();
+            assertEquals(1, chunks.size());
+            assertHtmlChunk(doc, chunks.get(0), "<p>body only</p>");
+        }
+    }
+
+    @Test
+    void createsBodyHtmlAltChunkBeforeSection() throws Exception {
+        byte[] result = fillInSubprocess("body-section");
+
+        try (XWPFDocument doc = read(result)) {
+            var chunks = doc.getDocument().getBody().getAltChunkList();
+            assertEquals(1, chunks.size());
+            assertHtmlChunk(doc, chunks.get(0), "<p>before section</p>");
+        }
+    }
+
+    @Test
+    void createsHeaderAndFooterHtmlAltChunksAtEnd() throws Exception {
+        byte[] result = fillInSubprocess("header-footer");
+
+        try (XWPFDocument doc = read(result)) {
+            var header = doc.getHeaderList().get(0);
+            var headerChunks = header._getHdrFtr().getAltChunkList();
+            assertEquals(1, headerChunks.size());
+            assertHtmlChunk(header, headerChunks.get(0), "<p>header html</p>");
+
+            var footer = doc.getFooterList().get(0);
+            var footerChunks = footer._getHdrFtr().getAltChunkList();
+            assertEquals(1, footerChunks.size());
+            assertHtmlChunk(footer, footerChunks.get(0), "<p>footer html</p>");
+        }
+    }
+
+    @Test
+    void createsHtmlAltChunksInHeaderAndFooterTableCells() throws Exception {
+        byte[] result = fillInSubprocess("header-footer-table");
+
+        try (XWPFDocument doc = read(result)) {
+            var header = doc.getHeaderList().get(0);
+            var headerChunks = header.getTables().get(0).getRow(0).getCell(0)
+                    .getCTTc().getAltChunkList();
+            assertEquals(1, headerChunks.size());
+            assertHtmlChunk(header, headerChunks.get(0), "<p>header table html</p>");
+
+            var footer = doc.getFooterList().get(0);
+            var footerChunks = footer.getTables().get(0).getRow(0).getCell(0)
+                    .getCTTc().getAltChunkList();
+            assertEquals(1, footerChunks.size());
+            assertHtmlChunk(footer, footerChunks.get(0), "<p>footer table html</p>");
+        }
+    }
+
+    @Test
+    void createsHtmlAltChunkInSingleCellTable() throws Exception {
+        byte[] result = fillInSubprocess("table-single");
+
+        try (XWPFDocument doc = read(result)) {
+            var cell = doc.getTables().get(0).getRow(0).getCell(0);
+            var chunks = cell.getCTTc().getAltChunkList();
+            assertEquals(1, chunks.size());
+            assertHtmlChunk(doc, chunks.get(0), "<p>single cell</p>");
+        }
+    }
+
+    @Test
+    void createsHtmlAltChunkInTableWithFollowingCell() throws Exception {
+        byte[] result = fillInSubprocess("table-following");
+
+        try (XWPFDocument doc = read(result)) {
+            var row = doc.getTables().get(0).getRow(0);
+            var chunks = row.getCell(0).getCTTc().getAltChunkList();
+            assertEquals(1, chunks.size());
+            assertHtmlChunk(doc, chunks.get(0), "<p>first cell</p>");
+            assertEquals("next cell", row.getCell(1).getText());
+        }
+    }
+
+    @Test
+    void keepsMultipleHtmlAltChunksInOrder() throws Exception {
+        byte[] result = fillInSubprocess("multiple-inline");
+
+        try (XWPFDocument doc = read(result)) {
+            var chunks = doc.getDocument().getBody().getAltChunkList();
+            assertEquals(2, chunks.size());
+            assertHtmlChunk(doc, chunks.get(0), "<p>first html</p>");
+            assertHtmlChunk(doc, chunks.get(1), "<p>second html</p>");
         }
     }
 
@@ -356,6 +436,42 @@ class DocxDocumentCreatorTest {
             try (XWPFDocument doc = read(result)) {
                 assertEquals("From path", doc.getParagraphs().get(0).getText());
             }
+        }
+    }
+
+    @Test
+    void rejectsUnsupportedHtmlContainerWithoutChangingTheParagraph() throws Exception {
+        try (XWPFDocument doc = new XWPFDocument()) {
+            var footnote = doc.createFootnote();
+            XWPFParagraph paragraph = footnote.createParagraph();
+            paragraph.createRun().setText("keep");
+            int runsBefore = paragraph.getRuns().size();
+
+            var thrown = invokeHtmlReplacement(new DocxDocumentCreator(""), paragraph, null);
+            assertInstanceOf(IllegalArgumentException.class, thrown.getCause());
+            assertEquals("keep", paragraph.getText());
+            assertEquals(runsBefore, paragraph.getRuns().size());
+            assertEquals(0, footnote.getCTFtnEdn().getAltChunkList().size());
+        }
+    }
+
+    @Test
+    void keepsParagraphContentWhenHtmlRelationshipCreationFails() throws Exception {
+        try (XWPFDocument doc = new XWPFDocument()) {
+            XWPFParagraph paragraph = doc.createParagraph();
+            paragraph.createRun().setText("keep");
+            int runsBefore = paragraph.getRuns().size();
+
+            // A null replacement forces a failure while resolving the relationship,
+            // after the chunk was inserted and before the runs are removed. This
+            // verifies content preservation for failures before relation creation;
+            // rollback after relation creation is not asserted here.
+            var thrown = invokeHtmlReplacement(new DocxDocumentCreator(""), paragraph, null);
+
+            assertNotNull(thrown.getCause());
+            assertEquals("keep", paragraph.getText());
+            assertEquals(runsBefore, paragraph.getRuns().size());
+            assertEquals(0, doc.getDocument().getBody().getAltChunkList().size());
         }
     }
 
@@ -415,6 +531,15 @@ class DocxDocumentCreatorTest {
         }
     }
 
+    private static InvocationTargetException invokeHtmlReplacement(
+            DocxDocumentCreator creator, XWPFParagraph paragraph, BookmarkHtmlValue replacement) throws Exception {
+        var method = DocxDocumentCreator.class.getDeclaredMethod(
+                "setParagraphText", XWPFParagraph.class, BookmarkHtmlValue.class);
+        method.setAccessible(true);
+        return assertThrows(InvocationTargetException.class,
+                () -> method.invoke(creator, paragraph, replacement));
+    }
+
     private static byte[] fill(DocumentForm form) throws Exception {
         return fill(form, "");
     }
@@ -426,15 +551,39 @@ class DocxDocumentCreatorTest {
         }
     }
 
+    private byte[] fillInSubprocess(String scenario) throws Exception {
+        Path output = temporaryDirectory.resolve("probe-" + scenario + ".docx");
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        String classPath = System.getProperty(
+                "surefire.test.class.path", System.getProperty("java.class.path"));
+        Process process = new ProcessBuilder(
+                java, "-cp", classPath, DocxHtmlProbe.class.getName(), scenario, output.toString())
+                .redirectErrorStream(true)
+                .start();
+        boolean finished = process.waitFor(20, TimeUnit.SECONDS);
+        if (!finished) {
+            process.destroyForcibly();
+            process.waitFor(5, TimeUnit.SECONDS);
+            throw new AssertionError("Docx HTML probe did not finish: " + scenario);
+        }
+        String log = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals(0, process.exitValue(), scenario + " failed:\n" + log);
+        return Files.readAllBytes(output);
+    }
+
     private static XWPFDocument read(byte[] bytes) throws Exception {
         return new XWPFDocument(new ByteArrayInputStream(bytes));
     }
 
-    private static String partText(XWPFDocument doc, String id) throws Exception {
-        PackagePart part = doc.getPackage().getPart(
-                PackagingURIHelper.createPartName("/word/" + id + ".xhtml"));
+    private static void assertHtmlChunk(POIXMLDocumentPart owner, CTAltChunk chunk, String expectedHtml)
+            throws Exception {
+        var related = owner.getRelationById(chunk.getId());
+        assertNotNull(related, "altChunk must resolve to a package relationship");
+        PackagePart part = related.getPackagePart();
+        assertTrue(part.getPartName().getName().matches("/word/htmlDoc\\d+\\.xhtml"),
+                "unexpected XHTML part: " + part.getPartName());
         try (InputStream input = part.getInputStream()) {
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(new String(input.readAllBytes(), StandardCharsets.UTF_8).contains(expectedHtml));
         }
     }
 
@@ -601,23 +750,6 @@ class DocxDocumentCreatorTest {
             BookmarkValue result = new BookmarkValue();
             result.addParagraph().addHyperlinkPart("https://example.test/path", "Open");
             return result;
-        }
-    }
-
-    private static class HtmlForm implements DocumentForm {
-        private final byte[] template;
-        @Bookmark(value = "htmlOne", isHtml = true)
-        public String htmlOne;
-        @Bookmark(value = "htmlTwo", isHtml = true)
-        public String htmlTwo;
-
-        HtmlForm(byte[] template) {
-            this.template = template;
-        }
-
-        @Override
-        public byte[] getByteArray() {
-            return template;
         }
     }
 }

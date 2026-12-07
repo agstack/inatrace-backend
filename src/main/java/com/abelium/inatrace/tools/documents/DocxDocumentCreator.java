@@ -13,12 +13,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.apache.poi.xwpf.usermodel.IBody;
 import org.apache.poi.xwpf.usermodel.IBodyElement;
 import org.apache.poi.xwpf.usermodel.ISDTContents;
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFFooter;
 import org.apache.poi.xwpf.usermodel.XWPFHeader;
+import org.apache.poi.xwpf.usermodel.XWPFHeaderFooter;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.apache.poi.xwpf.usermodel.XWPFSDT;
@@ -26,10 +28,10 @@ import org.apache.poi.xwpf.usermodel.XWPFSDTContent;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableCell;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
-import org.apache.xmlbeans.XmlCursor;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTAltChunk;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTBookmark;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTP;
+import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
 import com.abelium.inatrace.tools.documents.BookmarkValue.Paragraph;
@@ -257,39 +259,90 @@ public class DocxDocumentCreator implements Closeable {
         
 	}
 
-	private void setCellText(XWPFTableCell cell, BookmarkHtmlValue replacement) {
-		int nPars = cell.getParagraphs().size();
-		ParagraphAlignment para = nPars == 0 ? null : cell.getParagraphs().get(0).getAlignment();
-        for (int ri = 0; ri < nPars; ri++) {
-            cell.removeParagraph(0);
+	private void setParagraphText(XWPFParagraph paragraph, BookmarkHtmlValue replacement) {
+        CTAltChunk chunk = newAltChunk(paragraph);
+        // Capture the DOM node before moving it: moving it through the DOM can
+        // disconnect the XmlBeans wrapper, so the wrapper must not be used after
+        // insertion.
+        Node chunkNode = chunk.getDomNode();
+        try {
+            // Insert first and remove the placeholder only after every operation
+            // that can fail. This keeps the paragraph intact if the template shape
+            // is rejected or insertion fails.
+            insertAfterParagraph(paragraph, chunkNode);
+            String relationId = htmlRelationshipId(paragraph, replacement);
+            setAltChunkId(chunkNode, relationId);
+            removeRuns(paragraph);
+        } catch (RuntimeException e) {
+            removeNode(chunkNode);
+            throw e;
         }
-        
-        XWPFParagraph paragraph = cell.addParagraph();
-        if (para != null) {
-            paragraph.setAlignment(para);
-        }
-        setParagraphText(paragraph, replacement);
 	}
 
+    private String htmlRelationshipId(XWPFParagraph paragraph, BookmarkHtmlValue replacement) {
+        var relation = paragraph.getPart().addRelation(null, new BookmarkHtmlRelation(), replacement);
+        return relation.getRelationship().getId();
+    }
 
-	private void setParagraphText(XWPFParagraph paragraph, BookmarkHtmlValue replacement) {
-		int n = paragraph.getRuns().size();
+    private void setAltChunkId(Node chunkNode, String relationId) {
+        ((Element) chunkNode).setAttributeNS(
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+                "r:id", relationId);
+    }
+
+    private void removeRuns(XWPFParagraph paragraph) {
+        int n = paragraph.getRuns().size();
         for (int i = 0; i < n; i++) {
             paragraph.removeRun(0);
         }
-        //create XmlCursor at this paragraph
-        XmlCursor cursor = paragraph.getCTP().newCursor();
-        cursor.toEndToken(); //now we are at end of the paragraph
-        //there always must be a next start token. Either a p or at least sectPr.
-        while(cursor.toNextToken() != org.apache.xmlbeans.XmlCursor.TokenType.START);
-        //now we can insert the CTAltChunk here
-        String uri = CTAltChunk.type.getName().getNamespaceURI();
-        cursor.beginElement("altChunk", uri);
-        cursor.toParent();
-        CTAltChunk cTAltChunk = (CTAltChunk)cursor.getObject();
-        //set the altChunk's Id to reference the given MyXWPFHtmlDocument
-        cTAltChunk.setId(replacement.getId());	
-	}
+    }
+
+    private void removeOtherParagraphs(XWPFTableCell cell, XWPFParagraph keep) {
+        var paragraphs = cell.getParagraphs();
+        for (int i = paragraphs.size() - 1; i >= 0; i--) {
+            if (paragraphs.get(i) != keep) {
+                cell.removeParagraph(i);
+            }
+        }
+    }
+
+    /**
+     * Creates an altChunk in the block container that owns the paragraph. The
+     * previous cursor implementation searched for the next START token, which
+     * does not exist at the end of a body/header/footer/cell and belongs to the
+     * table structure in a cell.
+     */
+    private CTAltChunk newAltChunk(XWPFParagraph paragraph) {
+        IBody body = paragraph.getBody();
+        return switch (body.getPartType()) {
+            case DOCUMENT -> ((XWPFDocument) body).getDocument().getBody().addNewAltChunk();
+            case HEADER, FOOTER -> ((XWPFHeaderFooter) body)._getHdrFtr().addNewAltChunk();
+            case TABLECELL -> ((XWPFTableCell) body).getCTTc().addNewAltChunk();
+            default -> throw new IllegalArgumentException(
+                    "HTML bookmark replacement is not supported for body type " + body.getPartType());
+        };
+    }
+
+    /**
+     * Moves the chunk next to the paragraph, before the next block (for example a
+     * following paragraph, table or sectPr). Existing adjacent chunks stay first so
+     * multiple HTML bookmarks keep their order.
+     */
+    private void insertAfterParagraph(XWPFParagraph paragraph, Node chunkNode) {
+        Node paragraphNode = paragraph.getCTP().getDomNode();
+        Node parent = paragraphNode.getParentNode();
+        Node insertionPoint = paragraphNode.getNextSibling();
+        while (insertionPoint != null && "altChunk".equals(insertionPoint.getLocalName())) {
+            insertionPoint = insertionPoint.getNextSibling();
+        }
+        parent.insertBefore(chunkNode, insertionPoint);
+    }
+
+    private void removeNode(Node node) {
+        if (node.getParentNode() != null) {
+            node.getParentNode().removeChild(node);
+        }
+    }
 
 	private void replaceBookmarksInTable(XWPFTable tbl, Map<String, BookmarkValue> bookmarkMap, Map<String, BookmarkHtmlValue> htmlBookmarkMap) {
         // Replace in a table
@@ -309,10 +362,10 @@ public class DocxDocumentCreator implements Closeable {
                     setCellText(cell, replacement);
                     return;
                 }
-                if(htmlBookmarkMap.containsKey(bookmark.getName())) {
-                	BookmarkHtmlValue replacement = htmlBookmarkMap.get(bookmark.getName());
-        			setCellText(cell, replacement);
-        			return;
+                if (htmlBookmarkMap.containsKey(bookmark.getName())) {
+                    setParagraphText(par, htmlBookmarkMap.get(bookmark.getName()));
+                    removeOtherParagraphs(cell, par);
+                    return;
                 }
             }
         }
