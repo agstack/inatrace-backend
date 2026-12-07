@@ -57,6 +57,11 @@ and reference data, and restarts with `ddl-auto=validate`. It is skipped unless
 `INATRACE_TEST_DB=postgresql`; CI runs it in a focused step. A reviewed
 PostgreSQL schema snapshot is still a follow-up.
 
+In the tested fresh install, `FarmerImportDecision` (which has a MySQL-only
+migration) is created on PostgreSQL by Hibernate before Flyway. The reviewed
+decision is recorded in
+[farmer-import-decision-postgresql.md](farmer-import-decision-postgresql.md).
+
 ## Scope and limitations
 
 This checks the supported hybrid Hibernate/Flyway startup. Because Hibernate

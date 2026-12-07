@@ -17,6 +17,13 @@ Migrations live in `db/migrations/common` (portable), `db/migrations/mysql`
 PostgreSQL installation never had the legacy objects the MySQL cleanups remove,
 so that folder only documents why no equivalent migration is needed.
 
+The decision for `FarmerImportDecision`, which has a MySQL migration but no
+PostgreSQL one, is recorded in
+[farmer-import-decision-postgresql.md](../stability/farmer-import-decision-postgresql.md):
+on the tested PostgreSQL clean-install path Hibernate creates the table before
+Flyway, so no PostgreSQL or common migration is proposed for that scenario;
+upgrade requirements remain to be defined and tested.
+
 ## PostgreSQL fresh install
 
 `PostgreSqlFreshInstallTest` starts PostgreSQL 18 without the `unaccent`
