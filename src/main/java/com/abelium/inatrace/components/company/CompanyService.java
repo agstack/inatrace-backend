@@ -609,12 +609,16 @@ public class CompanyService extends BaseService {
 		ApiListFarmersRequest request = new ApiListFarmersRequest();
 		request.setLimit(10000);
 
-		List<ApiUserCustomer> farmers = getUserCustomersForCompanyAndType(
-				companyId,
-				UserCustomerType.FARMER,
-				request,
-				authUser,
-				language).items;
+		org.hibernate.Session session = em.unwrap(org.hibernate.Session.class);
+		int previousBatchSize = session.getFetchBatchSize();
+		List<ApiUserCustomer> farmers;
+		try {
+			session.setFetchBatchSize(64);
+			farmers = getUserCustomersForCompanyAndType(
+					companyId, UserCustomerType.FARMER, request, authUser, language).items;
+		} finally {
+			session.setFetchBatchSize(previousBatchSize);
+		}
 
 		ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
 		ZipOutputStream zipOutputStream = new ZipOutputStream(byteArrayOutputStream);
