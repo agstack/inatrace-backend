@@ -76,3 +76,6 @@ retain the binary content type. The group-stock test first failed with HTTP
 200 and the Acme lot in the rival response, then passed after the service
 guard was added. Beyco tests similarly reproduced both cross-tenant field
 reads and mixed-company stock IDs before the fix.
+
+The additive 3.1.0 farmer advance routes use a separate controller and are
+tracked in [40-farmer-advances.md](40-farmer-advances.md).
