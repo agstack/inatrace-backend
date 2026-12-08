@@ -6,6 +6,7 @@ import com.abelium.inatrace.api.ApiResponse;
 import com.abelium.inatrace.api.errors.ApiException;
 import com.abelium.inatrace.components.advance.api.ApiAdvanceAdjustment;
 import com.abelium.inatrace.components.advance.api.ApiAdvancePayment;
+import com.abelium.inatrace.components.advance.api.ApiAdvanceSummary;
 import com.abelium.inatrace.db.entities.advance.AdvancePaymentStatus;
 import com.abelium.inatrace.security.service.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
@@ -62,6 +63,21 @@ public class AdvancePaymentController {
                 request,
                 new AdvancePaymentQueryRequest(companyId, season, farmerId, collectionPointId, status),
                 authUser));
+    }
+
+    @GetMapping("summary/company/{id}")
+    @Operation(summary = "Summarise farmer advance balances for a company.")
+    public ApiResponse<ApiAdvanceSummary> getAdvanceSummary(
+            @AuthenticationPrincipal CustomUserDetails authUser,
+            @Valid @Parameter(description = "Company ID", required = true) @PathVariable("id") Long companyId,
+            @Valid @Parameter(description = "Season filter") @RequestParam(value = "season", required = false) String season,
+            @Valid @Parameter(description = "Farmer ID filter") @RequestParam(value = "farmerId", required = false) Long farmerId,
+            @Valid @Parameter(description = "Collection point ID filter") @RequestParam(value = "collectionPointId", required = false) Long collectionPointId,
+            @Valid @Parameter(description = "Grouping dimension") @RequestParam(value = "groupBy", required = false) AdvanceSummaryGroupBy groupBy)
+            throws ApiException {
+
+        return new ApiResponse<>(advancePaymentService.getSummary(
+                companyId, season, farmerId, collectionPointId, groupBy, authUser));
     }
 
     @PostMapping("{id}/confirm")

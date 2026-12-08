@@ -1,8 +1,8 @@
-# Farmer advance authorization matrix — #231
+# Farmer advance authorization matrix — #231/#232
 
-The 3.1.0 advance ledger adds `AdvancePaymentController` with six operations.
-The controller is additive: it does not change the authorization or behaviour of
-`PaymentController`. Tests use the shared MySQL Testcontainer, `@SpringBootTest`,
+The 3.1.0 advance ledger adds `AdvancePaymentController` and `AdvanceAllocationController` with nine operations.
+The controllers are additive: `PUT /chain/payment` keeps its existing behavior
+when the new advance fields are absent. Tests use the shared MySQL Testcontainer, `@SpringBootTest`,
 MockMvc with the real filter chain, and `TokenService` access cookies.
 
 The role split follows the accepted decision: `COMPANY_USER`, `MANAGER`,
@@ -19,6 +19,9 @@ receive the advance marker or mutate the ledger.
 | POST | `/api/chain/advance-payment/{id}/confirm` | `MANAGER` or `COMPANY_ADMIN` of the paying company; receipt document required; bookkeeper and accountant refused | `AdvancePaymentApiTest#recordsAReceiptAndConfirmsOnlyWithManagerPermission`; `#adminCanConfirmAndAllRolesCanRead` | Verified |
 | POST | `/api/chain/advance-payment/{id}/adjustment` | Enrolled in paying company; any recording role; correction/reversal starts `RECORDED` and is approved separately | `AdvancePaymentApiTest#bookkeeperRecordsReversalAndManagerApprovesIt`; `#correctionChangesOpenAmountWithoutClosingTheAdvance`; `#tenantAndAnonymousRequestsDoNotLeakTheAdvance` | Verified |
 | POST | `/api/chain/advance-payment/adjustment/{id}/confirm` | `MANAGER` or `COMPANY_ADMIN` of the paying company; a reversal closes the advance and frees the farmer/season slot only here | `AdvancePaymentApiTest#bookkeeperRecordsReversalAndManagerApprovesIt` | Verified |
+| GET | `/api/chain/advance-allocation/list/company/{id}` | Enrolled in path company; season, farmer, collection point, delivery and status filters stay inside that company | `AdvanceAllocationApiTest#allocationListAndSummaryReturnTheCompanyTotals`; `#foreignTenantCannotCreateOrReadDeductions` | Verified |
+| POST | `/api/chain/advance-allocation/{id}/confirm` | `MANAGER` or `COMPANY_ADMIN` of the advance paying company; a reversed deduction cannot be confirmed | `AdvanceAllocationApiTest#createsOffsetPaymentAndAllocationAndReducesBothBalances` | Verified |
+| GET | `/api/chain/advance-payment/summary/company/{id}` | Enrolled in path company; grouping by farmer, collection point or company | `AdvanceAllocationApiTest#allocationListAndSummaryReturnTheCompanyTotals`; `#foreignTenantCannotCreateOrReadDeductions` | Verified |
 
 ## Notes
 
@@ -29,5 +32,7 @@ receive the advance marker or mutate the ledger.
 - A full `ADVANCE_REVERSAL` must equal the negative open amount. A `CORRECTION`
   cannot close the advance or raise it above the original amount; closing uses a
   reversal.
-- Delivery allocations, the `PUT /api/chain/payment` offset extension and the
-  company summary are part of #232 and are not covered here.
+- The #232 delivery allocation is created through `PUT /api/chain/payment` when
+  `paymentType=OFFSETTING` and `advanceAmount > 0`; the legacy offset without
+  those fields remains unchanged. A deduction is recorded immediately and is
+  confirmed by its own endpoint.

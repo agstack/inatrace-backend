@@ -90,7 +90,7 @@ public final class AdvancePaymentMapper {
      * FacilityMapper.toApiFacilityBase assumes a location and a translation. An advance
      * only needs the stable id/name/company context, so this mapper avoids that coupling.
      */
-    private static ApiFacility toApiFacility(Facility entity) {
+    public static ApiFacility toApiFacility(Facility entity) {
 
         if (entity == null) {
             return null;

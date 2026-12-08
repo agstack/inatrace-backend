@@ -48,6 +48,12 @@ public class ApiPayment extends ApiBaseEntity {
 	
 	@Schema(description = "Payment total amount")
 	private BigDecimal totalPaid;
+
+	@Schema(description = "Advance payment to deduct from, when paymentType is OFFSETTING")
+	private Long advancePaymentId;
+
+	@Schema(description = "Amount to deduct from the advance, when paymentType is OFFSETTING")
+	private BigDecimal advanceAmount;
 	
 	@Schema(description = "Stock order related to the payment")
 	private ApiStockOrder stockOrder;
@@ -171,6 +177,22 @@ public class ApiPayment extends ApiBaseEntity {
 
 	public void setTotalPaid(BigDecimal totalPaid) {
 		this.totalPaid = totalPaid;
+	}
+
+	public Long getAdvancePaymentId() {
+		return advancePaymentId;
+	}
+
+	public void setAdvancePaymentId(Long advancePaymentId) {
+		this.advancePaymentId = advancePaymentId;
+	}
+
+	public BigDecimal getAdvanceAmount() {
+		return advanceAmount;
+	}
+
+	public void setAdvanceAmount(BigDecimal advanceAmount) {
+		this.advanceAmount = advanceAmount;
 	}
 
 	public ApiStockOrder getStockOrder() {

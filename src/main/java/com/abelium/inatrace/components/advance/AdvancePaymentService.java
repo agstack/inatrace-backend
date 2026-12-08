@@ -6,8 +6,11 @@ import com.abelium.inatrace.api.ApiStatus;
 import com.abelium.inatrace.api.errors.ApiException;
 import com.abelium.inatrace.components.advance.api.ApiAdvanceAdjustment;
 import com.abelium.inatrace.components.advance.api.ApiAdvancePayment;
+import com.abelium.inatrace.components.advance.api.ApiAdvanceSummary;
+import com.abelium.inatrace.components.advance.api.ApiAdvanceSummaryRow;
 import com.abelium.inatrace.components.common.BaseService;
 import com.abelium.inatrace.components.company.CompanyQueries;
+import com.abelium.inatrace.components.company.mappers.UserCustomerMapper;
 import com.abelium.inatrace.components.user.UserService;
 import com.abelium.inatrace.db.entities.advance.AdvanceAdjustment;
 import com.abelium.inatrace.db.entities.advance.AdvanceAdjustmentStatus;
@@ -37,6 +40,7 @@ import org.torpedoquery.jakarta.jpa.Torpedo;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -124,6 +128,92 @@ public class AdvancePaymentService extends BaseService {
         applyListBalances(result.items);
 
         return result;
+    }
+
+    @Transactional
+    public ApiAdvanceSummary getSummary(Long companyId, String season, Long farmerId, Long collectionPointId,
+                                        AdvanceSummaryGroupBy groupBy, CustomUserDetails user) throws ApiException {
+
+        Company company = companyQueries.fetchCompany(companyId);
+        PermissionsUtil.checkUserIfCompanyEnrolled(company.getUsers().stream().toList(), user);
+
+        String normalizedSeason = season != null && !season.trim().isEmpty() ? normalizeSeason(season) : null;
+        StringBuilder jpql = new StringBuilder("SELECT a FROM AdvancePayment a "
+                + "WHERE a.payingCompany.id = :companyId AND a.status <> :reversed");
+        if (normalizedSeason != null) {
+            jpql.append(" AND a.season = :season");
+        }
+        if (farmerId != null) {
+            jpql.append(" AND a.farmer.id = :farmerId");
+        }
+        if (collectionPointId != null) {
+            jpql.append(" AND a.collectionPoint.id = :collectionPointId");
+        }
+        jpql.append(" ORDER BY a.advanceDate ASC, a.id ASC");
+
+        var query = em.createQuery(jpql.toString(), AdvancePayment.class)
+                .setParameter("companyId", companyId)
+                .setParameter("reversed", AdvancePaymentStatus.REVERSED);
+        if (normalizedSeason != null) {
+            query.setParameter("season", normalizedSeason);
+        }
+        if (farmerId != null) {
+            query.setParameter("farmerId", farmerId);
+        }
+        if (collectionPointId != null) {
+            query.setParameter("collectionPointId", collectionPointId);
+        }
+        List<AdvancePayment> advances = query.getResultList();
+
+        AdvanceSummaryGroupBy grouping = groupBy != null ? groupBy : AdvanceSummaryGroupBy.FARMER;
+        ApiAdvanceSummary summary = new ApiAdvanceSummary();
+        summary.setAdvanceAmount(BigDecimal.ZERO);
+        summary.setConfirmedAdvanceAmount(BigDecimal.ZERO);
+        summary.setUnconfirmedAdvanceAmount(BigDecimal.ZERO);
+        summary.setDeductedAmount(BigDecimal.ZERO);
+        summary.setConfirmedDeductedAmount(BigDecimal.ZERO);
+        summary.setUnconfirmedDeductedAmount(BigDecimal.ZERO);
+        summary.setAdjustedAmount(BigDecimal.ZERO);
+        summary.setOpenAmount(BigDecimal.ZERO);
+        summary.setRows(List.of());
+
+        if (advances.isEmpty()) {
+            return summary;
+        }
+
+        List<Long> ids = advances.stream().map(AdvancePayment::getId).toList();
+        Map<Long, BigDecimal> allocated = allocationSums(ids, null);
+        Map<Long, BigDecimal> confirmedAllocated = allocationSums(ids, AdvanceAllocationStatus.CONFIRMED);
+        Map<Long, BigDecimal> recordedAllocated = allocationSums(ids, AdvanceAllocationStatus.RECORDED);
+        Map<Long, BigDecimal> adjusted = adjustmentSums(ids);
+
+        Map<String, SummaryAccumulator> groups = new LinkedHashMap<>();
+        for (AdvancePayment advance : advances) {
+            BigDecimal deducted = allocated.getOrDefault(advance.getId(), BigDecimal.ZERO);
+            BigDecimal confirmedDeducted = confirmedAllocated.getOrDefault(advance.getId(), BigDecimal.ZERO);
+            BigDecimal recordedDeducted = recordedAllocated.getOrDefault(advance.getId(), BigDecimal.ZERO);
+            BigDecimal correction = adjusted.getOrDefault(advance.getId(), BigDecimal.ZERO);
+            BigDecimal open = advance.getAmount().subtract(deducted).add(correction);
+
+            summary.setAdvanceAmount(summary.getAdvanceAmount().add(advance.getAmount()));
+            if (advance.getStatus() == AdvancePaymentStatus.CONFIRMED) {
+                summary.setConfirmedAdvanceAmount(summary.getConfirmedAdvanceAmount().add(advance.getAmount()));
+            } else if (advance.getStatus() == AdvancePaymentStatus.RECORDED) {
+                summary.setUnconfirmedAdvanceAmount(summary.getUnconfirmedAdvanceAmount().add(advance.getAmount()));
+            }
+            summary.setDeductedAmount(summary.getDeductedAmount().add(deducted));
+            summary.setConfirmedDeductedAmount(summary.getConfirmedDeductedAmount().add(confirmedDeducted));
+            summary.setUnconfirmedDeductedAmount(summary.getUnconfirmedDeductedAmount().add(recordedDeducted));
+            summary.setAdjustedAmount(summary.getAdjustedAmount().add(correction));
+            summary.setOpenAmount(summary.getOpenAmount().add(open));
+
+            String key = summaryKey(grouping, advance);
+            SummaryAccumulator group = groups.computeIfAbsent(key, ignored -> new SummaryAccumulator(advance, grouping, advance.getSeason()));
+            group.add(advance, deducted, confirmedDeducted, recordedDeducted, correction, open);
+        }
+
+        summary.setRows(groups.values().stream().map(SummaryAccumulator::toApiRow).toList());
+        return summary;
     }
 
     @Transactional
@@ -613,6 +703,96 @@ public class AdvancePaymentService extends BaseService {
 
     private String activeSeasonKey(Long companyId, Long farmerId, String season) {
         return companyId + ":" + farmerId + ":" + season;
+    }
+
+    private Map<Long, BigDecimal> allocationSums(List<Long> advanceIds, AdvanceAllocationStatus status) {
+        String jpql = "SELECT a.advancePayment.id, SUM(a.amount) FROM AdvanceAllocation a "
+                + "WHERE a.advancePayment.id IN :ids ";
+        jpql += status == null ? "AND a.status <> :reversed " : "AND a.status = :status ";
+        jpql += "GROUP BY a.advancePayment.id";
+        var query = em.createQuery(jpql, Object[].class).setParameter("ids", advanceIds);
+        if (status == null) {
+            query.setParameter("reversed", AdvanceAllocationStatus.REVERSED);
+        } else {
+            query.setParameter("status", status);
+        }
+        return toSumMap(query.getResultList());
+    }
+
+    private Map<Long, BigDecimal> adjustmentSums(List<Long> advanceIds) {
+        List<Object[]> rows = em.createQuery(
+                        "SELECT a.advancePayment.id, SUM(a.amount) FROM AdvanceAdjustment a "
+                                + "WHERE a.advancePayment.id IN :ids AND a.status <> :reversed "
+                                + "AND a.type IN :types GROUP BY a.advancePayment.id",
+                        Object[].class)
+                .setParameter("ids", advanceIds)
+                .setParameter("reversed", AdvanceAdjustmentStatus.REVERSED)
+                .setParameter("types", ADVANCE_BALANCE_TYPES)
+                .getResultList();
+        return toSumMap(rows);
+    }
+
+    private String summaryKey(AdvanceSummaryGroupBy grouping, AdvancePayment advance) {
+        return switch (grouping) {
+            case FARMER -> advance.getSeason() + "|F|" + advance.getFarmer().getId();
+            case COLLECTION_POINT -> advance.getSeason() + "|C|" + advance.getCollectionPoint().getId();
+            case COMPANY -> advance.getSeason();
+        };
+    }
+
+    private static final class SummaryAccumulator {
+
+        private final AdvancePayment first;
+        private final AdvanceSummaryGroupBy grouping;
+        private final String season;
+        private BigDecimal advanceAmount = BigDecimal.ZERO;
+        private BigDecimal confirmedAdvanceAmount = BigDecimal.ZERO;
+        private BigDecimal unconfirmedAdvanceAmount = BigDecimal.ZERO;
+        private BigDecimal deductedAmount = BigDecimal.ZERO;
+        private BigDecimal confirmedDeductedAmount = BigDecimal.ZERO;
+        private BigDecimal unconfirmedDeductedAmount = BigDecimal.ZERO;
+        private BigDecimal adjustedAmount = BigDecimal.ZERO;
+        private BigDecimal openAmount = BigDecimal.ZERO;
+
+        private SummaryAccumulator(AdvancePayment first, AdvanceSummaryGroupBy grouping, String season) {
+            this.first = first;
+            this.grouping = grouping;
+            this.season = season;
+        }
+
+        private void add(AdvancePayment advance, BigDecimal deducted, BigDecimal confirmedDeducted,
+                         BigDecimal recordedDeducted, BigDecimal correction, BigDecimal open) {
+            advanceAmount = advanceAmount.add(advance.getAmount());
+            if (advance.getStatus() == AdvancePaymentStatus.CONFIRMED) {
+                confirmedAdvanceAmount = confirmedAdvanceAmount.add(advance.getAmount());
+            } else if (advance.getStatus() == AdvancePaymentStatus.RECORDED) {
+                unconfirmedAdvanceAmount = unconfirmedAdvanceAmount.add(advance.getAmount());
+            }
+            deductedAmount = deductedAmount.add(deducted);
+            confirmedDeductedAmount = confirmedDeductedAmount.add(confirmedDeducted);
+            unconfirmedDeductedAmount = unconfirmedDeductedAmount.add(recordedDeducted);
+            adjustedAmount = adjustedAmount.add(correction);
+            openAmount = openAmount.add(open);
+        }
+
+        private ApiAdvanceSummaryRow toApiRow() {
+            ApiAdvanceSummaryRow row = new ApiAdvanceSummaryRow();
+            if (grouping == AdvanceSummaryGroupBy.FARMER) {
+                row.setFarmer(UserCustomerMapper.toApiUserCustomerBase(first.getFarmer()));
+            } else if (grouping == AdvanceSummaryGroupBy.COLLECTION_POINT) {
+                row.setCollectionPoint(AdvancePaymentMapper.toApiFacility(first.getCollectionPoint()));
+            }
+            row.setSeason(season);
+            row.setAdvanceAmount(advanceAmount);
+            row.setConfirmedAdvanceAmount(confirmedAdvanceAmount);
+            row.setUnconfirmedAdvanceAmount(unconfirmedAdvanceAmount);
+            row.setDeductedAmount(deductedAmount);
+            row.setConfirmedDeductedAmount(confirmedDeductedAmount);
+            row.setUnconfirmedDeductedAmount(unconfirmedDeductedAmount);
+            row.setAdjustedAmount(adjustedAmount);
+            row.setOpenAmount(openAmount);
+            return row;
+        }
     }
 
     private <E> E fetchEntity(Long id, Class<E> entityClass) throws ApiException {

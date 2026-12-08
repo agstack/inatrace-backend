@@ -37,8 +37,9 @@ The 45 operations in the existing areas are inside `UserController` and
 `CompanyController`; there is no separate farmer controller in this commit.
 The five sub-issues total 158 historical operations and 151 current ones.
 
-The 3.1.0 farmer advance ledger adds `AdvancePaymentController` with six
-operations outside those historical totals. Its authorization matrix is
+The 3.1.0 farmer advance ledger adds `AdvancePaymentController` and
+`AdvanceAllocationController` with nine operations outside those historical
+totals. Its authorization matrix is
 [40-farmer-advances.md](40-farmer-advances.md).
 
 ### Seven operations removed by `b7088c9`
