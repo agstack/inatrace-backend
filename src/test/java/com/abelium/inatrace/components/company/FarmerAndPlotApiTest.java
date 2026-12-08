@@ -63,6 +63,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -295,6 +296,147 @@ class FarmerAndPlotApiTest extends AbstractMySqlIntegrationTest {
 		assertEquals(200, result.getResponse().getStatus(), body(result));
 		assertTrue(body(result).contains(BANK_ACCOUNT),
 				"the owning company should see its farmer's bank details: " + body(result));
+	}
+
+	// ------------------------------------------------------- farmer idempotency
+
+	@Test
+	@DisplayName("The same farmer idempotency key returns the first farmer instead of creating a duplicate")
+	void sameFarmerIdempotencyKeyReturnsTheSameRecord() throws Exception {
+
+		String key = "farmer-" + UUID.randomUUID();
+		String payload = "{\"type\":\"FARMER\",\"name\":\"Idem\",\"surname\":\"Replay\"}";
+
+		MvcResult first = mockMvc.perform(post("/api/company/userCustomers/add/" + acmeId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload)
+						.header("Idempotency-Key", key)
+						.cookie(aliceSession))
+				.andReturn();
+		assertEquals(200, first.getResponse().getStatus(), body(first));
+		long firstId = new ObjectMapper().readTree(body(first)).get("data").get("id").asLong();
+
+		MvcResult retry = mockMvc.perform(post("/api/company/userCustomers/add/" + acmeId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload)
+						.header("Idempotency-Key", key)
+						.cookie(aliceSession))
+				.andReturn();
+		assertEquals(200, retry.getResponse().getStatus(), body(retry));
+		long retryId = new ObjectMapper().readTree(body(retry)).get("data").get("id").asLong();
+
+		assertEquals(firstId, retryId, "a retry must return the farmer created by the first request");
+		assertEquals(1L, farmersWithClientRequestId(key), "the retry must not insert a second farmer");
+	}
+
+	@Test
+	@DisplayName("Different farmer idempotency keys create different farmers")
+	void differentFarmerIdempotencyKeysCreateDifferentRecords() throws Exception {
+
+		String firstKey = "farmer-" + UUID.randomUUID();
+		String secondKey = "farmer-" + UUID.randomUUID();
+		String payload = "{\"type\":\"FARMER\",\"name\":\"Idem\",\"surname\":\"Distinct\"}";
+
+		MvcResult first = mockMvc.perform(post("/api/company/userCustomers/add/" + acmeId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload)
+						.header("Idempotency-Key", firstKey)
+						.cookie(aliceSession))
+				.andReturn();
+		MvcResult second = mockMvc.perform(post("/api/company/userCustomers/add/" + acmeId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload)
+						.header("Idempotency-Key", secondKey)
+						.cookie(aliceSession))
+				.andReturn();
+
+		assertEquals(200, first.getResponse().getStatus(), body(first));
+		assertEquals(200, second.getResponse().getStatus(), body(second));
+		long firstId = new ObjectMapper().readTree(body(first)).get("data").get("id").asLong();
+		long secondId = new ObjectMapper().readTree(body(second)).get("data").get("id").asLong();
+
+		assertTrue(firstId != secondId, "different keys describe different farmers");
+		assertEquals(1L, farmersWithClientRequestId(firstKey));
+		assertEquals(1L, farmersWithClientRequestId(secondKey));
+	}
+
+	@Test
+	@DisplayName("A farmer idempotency key is scoped to the company, not shared across tenants")
+	void farmerIdempotencyKeyIsScopedToTheCompany() throws Exception {
+
+		String key = "farmer-" + UUID.randomUUID();
+		String payload = "{\"type\":\"FARMER\",\"name\":\"Idem\",\"surname\":\"Tenant\"}";
+
+		MvcResult acme = mockMvc.perform(post("/api/company/userCustomers/add/" + acmeId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload)
+						.header("Idempotency-Key", key)
+						.cookie(aliceSession))
+				.andReturn();
+		MvcResult rival = mockMvc.perform(post("/api/company/userCustomers/add/" + rivalId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(payload)
+						.header("Idempotency-Key", key)
+						.cookie(bobSession))
+				.andReturn();
+
+		assertEquals(200, acme.getResponse().getStatus(), body(acme));
+		assertEquals(200, rival.getResponse().getStatus(), body(rival));
+		long acmeFarmerId = new ObjectMapper().readTree(body(acme)).get("data").get("id").asLong();
+		long rivalFarmerId = new ObjectMapper().readTree(body(rival)).get("data").get("id").asLong();
+
+		assertTrue(acmeFarmerId != rivalFarmerId, "the same key in another company is a different farmer");
+		assertEquals(2L, farmersWithClientRequestId(key));
+	}
+
+	@Test
+	@DisplayName("An oversized farmer idempotency key is rejected before creating anything")
+	void oversizedFarmerIdempotencyKeyIsRejected() throws Exception {
+
+		String key = "x".repeat(65);
+
+		MvcResult result = mockMvc.perform(post("/api/company/userCustomers/add/" + acmeId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"type\":\"FARMER\",\"name\":\"Idem\",\"surname\":\"TooLong\"}")
+						.header("Idempotency-Key", key)
+						.cookie(aliceSession))
+				.andReturn();
+
+		assertEquals(400, result.getResponse().getStatus(), body(result));
+		assertTrue(body(result).contains("INVALID_REQUEST"), body(result));
+		assertEquals(0L, farmersWithClientRequestId(key), "a rejected key must not create a farmer");
+	}
+
+	// --------------------------------------------------------- plot idempotency
+
+	@Test
+	@DisplayName("The same plot idempotency key returns the first plot instead of creating a duplicate")
+	void samePlotIdempotencyKeyReturnsTheSameRecord() throws Exception {
+
+		String key = "plot-" + UUID.randomUUID();
+		long before = plotCount(acmeFarmerId);
+
+		MvcResult first = mockMvc.perform(post("/api/company/userCustomers/" + acmeFarmerId + "/plots/add")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(newPlotJson("Idempotent plot"))
+						.header("Idempotency-Key", key)
+						.cookie(aliceSession))
+				.andReturn();
+		assertEquals(200, first.getResponse().getStatus(), body(first));
+		long firstId = new ObjectMapper().readTree(body(first)).get("data").get("id").asLong();
+
+		MvcResult retry = mockMvc.perform(post("/api/company/userCustomers/" + acmeFarmerId + "/plots/add")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(newPlotJson("Idempotent plot"))
+						.header("Idempotency-Key", key)
+						.cookie(aliceSession))
+				.andReturn();
+		assertEquals(200, retry.getResponse().getStatus(), body(retry));
+		long retryId = new ObjectMapper().readTree(body(retry)).get("data").get("id").asLong();
+
+		assertEquals(firstId, retryId, "a retry must return the plot created by the first request");
+		assertEquals(before + 1, plotCount(acmeFarmerId), "the retry must not insert a second plot");
+		assertEquals(1L, plotsWithClientRequestId(key));
 	}
 
 	@Test
@@ -1374,6 +1516,12 @@ class FarmerAndPlotApiTest extends AbstractMySqlIntegrationTest {
 				.getSingleResult();
 	}
 
+	private long plotsWithClientRequestId(String clientRequestId) {
+		return em.createQuery("SELECT COUNT(p) FROM Plot p WHERE p.clientRequestId = :clientRequestId", Long.class)
+				.setParameter("clientRequestId", clientRequestId)
+				.getSingleResult();
+	}
+
 	private Plot importedPlot(String name) {
 		return em.createQuery("select p from Plot p join fetch p.coordinates where p.farmer.id = :farmerId "
 						+ "and p.plotName = :name", Plot.class)
@@ -1431,6 +1579,12 @@ class FarmerAndPlotApiTest extends AbstractMySqlIntegrationTest {
 	private long farmersWithSurname(String surname) {
 		return em.createQuery("SELECT COUNT(uc) FROM UserCustomer uc WHERE uc.surname = :surname", Long.class)
 				.setParameter("surname", surname)
+				.getSingleResult();
+	}
+
+	private long farmersWithClientRequestId(String clientRequestId) {
+		return em.createQuery("SELECT COUNT(uc) FROM UserCustomer uc WHERE uc.clientRequestId = :clientRequestId", Long.class)
+				.setParameter("clientRequestId", clientRequestId)
 				.getSingleResult();
 	}
 
