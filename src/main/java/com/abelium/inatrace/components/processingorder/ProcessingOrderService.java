@@ -303,12 +303,16 @@ public class ProcessingOrderService extends BaseService {
                     .orElseThrow(() -> new ApiException(ApiStatus.ERROR,
                             "Inappropriate deletion of target StockOrders that are not present in request!"));
 
-            // Total quantity - used quantity >= 0
+            // Total quantity - used quantity >= 0. Use the persisted target: the
+            // request quantities are client-supplied and cannot establish usage.
             if (apiTargetStockOrder.getTotalQuantity().subtract(targetStockOrder.getTotalQuantity())
                     .compareTo(BigDecimal.ZERO) < 0) {
-                BigDecimal usedQuantity = apiTargetStockOrder.getFulfilledQuantity()
-                        .subtract(apiTargetStockOrder.getAvailableQuantity());
-                if (targetStockOrder.getTotalQuantity().compareTo(usedQuantity) < 0)
+                BigDecimal fulfilled = targetStockOrder.getFulfilledQuantity() == null
+                        ? BigDecimal.ZERO : targetStockOrder.getFulfilledQuantity();
+                BigDecimal available = targetStockOrder.getAvailableQuantity() == null
+                        ? BigDecimal.ZERO : targetStockOrder.getAvailableQuantity();
+                BigDecimal usedQuantity = fulfilled.subtract(available);
+                if (apiTargetStockOrder.getTotalQuantity().compareTo(usedQuantity) < 0)
                     throw new ApiException(ApiStatus.VALIDATION_ERROR, "Cannot reduce total quantity below already used quantity.");
             }
         }
