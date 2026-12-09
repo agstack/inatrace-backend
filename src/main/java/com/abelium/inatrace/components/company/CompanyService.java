@@ -380,11 +380,22 @@ public class CompanyService extends BaseService {
 		return !findMatchingUserCustomers(apiUserCustomer).isEmpty();
 	}
 
-	/** Apply a verified import in a fresh transaction, acquiring the lock only after parsing. */
+	/**
+	 * Apply a verified import in a fresh transaction, acquiring the lock only after parsing.
+	 *
+	 * <p>The company row is locked with a scalar query instead of {@code em.find(..., PESSIMISTIC_WRITE)}:
+	 * PostgreSQL cannot apply {@code FOR UPDATE} through the eager to-one joins of the company graph, so
+	 * Hibernate falls back to follow-on locking and fails while building the lock. The scalar lock still
+	 * serializes imports of one company and leaves the graph to a normal read.
+	 */
 	@Transactional(Transactional.TxType.REQUIRES_NEW)
 	public void applyConfirmedFarmerImport(Long companyId, Long documentId, ApiUserCustomer source,
 	                                       CustomUserDetails user, Language language, boolean createSeparate) throws ApiException {
-		Company company = em.find(Company.class, companyId, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+		em.createQuery("SELECT c.id FROM Company c WHERE c.id = :companyId", Long.class)
+				.setParameter("companyId", companyId)
+				.setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+				.getResultList();
+		Company company = em.find(Company.class, companyId);
 		if (company == null || !Objects.equals(companyId, source.getCompanyId())) {
 			throw new ApiException(ApiStatus.INVALID_REQUEST, "Invalid company.");
 		}

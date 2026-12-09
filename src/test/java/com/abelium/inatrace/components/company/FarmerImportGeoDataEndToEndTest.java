@@ -674,7 +674,11 @@ class FarmerImportGeoDataEndToEndTest extends AbstractMySqlIntegrationTest {
             var confirmation = executor.submit(() -> restTemplate.exchange(url, HttpMethod.POST, request, String.class));
             assertTrue(registryBlocked.await(10, java.util.concurrent.TimeUnit.SECONDS));
             var lock = executor.submit(() -> new TransactionTemplate(txManager).execute(status -> {
-                em.find(Company.class, companyId, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                // Same scalar lock as the import: locking the entity graph through a join fails on PostgreSQL.
+                em.createQuery("SELECT c.id FROM Company c WHERE c.id = :companyId", Long.class)
+                        .setParameter("companyId", companyId)
+                        .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+                        .getResultList();
                 return true;
             }));
             assertTrue(lock.get(3, java.util.concurrent.TimeUnit.SECONDS), "company must not be locked during GeoID lookup");
