@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -71,7 +72,8 @@ class DatabaseUpgradeTest {
             "2026.10.17.12.00", "com.abelium.inatrace.db.migrations.V2026_10_17_12_00__Add_Authentication_Token_Expiration_Index",
             "2026.10.21.12.00", "com.abelium.inatrace.db.migrations.V2026_10_21_12_00__Deduplicate_Document_Uploader_Foreign_Keys",
             "2026.11.20.12.00", "com.abelium.inatrace.db.migrations.V2026_11_20_12_00__Update_Country_Coordinates",
-            "2026.12.04.13.00", "com.abelium.inatrace.db.migrations.V2026_12_04_13_00__Add_Client_Request_Id");
+            "2026.12.04.13.00", "com.abelium.inatrace.db.migrations.V2026_12_04_13_00__Add_Client_Request_Id",
+            "2026.12.08.12.00", "com.abelium.inatrace.db.migrations.V2026_12_08_12_00__Create_Advance_Ledger");
     private static final List<JoinColumn> LEGACY_ONE_TO_ONE_COLUMNS = List.of(
             new JoinColumn("UserCustomer", "userCustomerLocation_id"),
             new JoinColumn("Company", "logo_id"), new JoinColumn("Facility", "facilityLocation_id"),
@@ -475,10 +477,11 @@ class DatabaseUpgradeTest {
     private void assertExpectedSchemaDelta(SchemaSnapshot source, DataSource dataSource) throws Exception {
         try (Connection connection = dataSource.getConnection()) {
             SchemaSnapshot target = schemaSnapshot(connection);
-            assertEquals(Set.of("FarmerImportDecision"), difference(target.tables(), source.tables()), "Unexpected added tables");
+            assertEquals(Set.of("AdvanceAdjustment", "AdvanceAllocation", "AdvancePayment", "FarmerImportDecision"),
+                    difference(target.tables(), source.tables()), "Unexpected added tables");
             assertTrue(difference(source.tables(), target.tables()).isEmpty(), "Target must not remove source tables");
             Set<String> addedColumns = difference(target.columns(), source.columns());
-            assertEquals(7, addedColumns.size(), "Unexpected added columns: " + addedColumns + "; see docs/stability/database-upgrade.md");
+            assertEquals(58, addedColumns.size(), "Unexpected added columns: " + addedColumns + "; see docs/stability/database-upgrade.md");
             for (String prefix : List.of("Document|uploadedBy_id|bigint|YES|<NULL>|", "FarmerImportDecision|id|bigint|NO|",
                     "FarmerImportDecision|companyId|bigint|NO|", "FarmerImportDecision|documentId|bigint|NO|",
                     "FarmerImportDecision|selectionKey|varchar(64)|NO|",
@@ -486,12 +489,16 @@ class DatabaseUpgradeTest {
                     "UserCustomer|client_request_id|varchar(64)|YES|<NULL>|")) {
                 assertTrue(addedColumns.stream().anyMatch(column -> column.startsWith(prefix)), "Missing expected column: " + prefix);
             }
+            assertEquals(advanceLedgerColumns(), addedColumns.stream()
+                    .filter(column -> column.startsWith("AdvancePayment|") || column.startsWith("AdvanceAllocation|")
+                            || column.startsWith("AdvanceAdjustment|"))
+                    .collect(Collectors.toCollection(LinkedHashSet::new)), "Unexpected advance-ledger column");
             assertTrue(difference(source.columns(), target.columns()).isEmpty(), "Target must not remove source columns");
             Set<String> removedIndexes = difference(source.indexes(), target.indexes());
             assertEquals(legacyUniqueIndexes(source.indexes()), removedIndexes, "Unexpected removed indexes; see docs/stability/database-upgrade.md");
             assertEquals(expectedAddedIndexes(), difference(target.indexes(), source.indexes()), "Unexpected added indexes; see docs/stability/database-upgrade.md");
             assertTrue(difference(source.foreignKeys(), target.foreignKeys()).isEmpty(), "Target must not remove source foreign keys");
-            assertExpectedDocumentUploaderForeignKeys(difference(target.foreignKeys(), source.foreignKeys()));
+            assertExpectedAddedForeignKeys(difference(target.foreignKeys(), source.foreignKeys()));
         }
     }
 
@@ -515,6 +522,7 @@ class DatabaseUpgradeTest {
         expected.add("FarmerImportDecision|PRIMARY|0|BTREE|id");
         expected.add("FarmerImportDecision|UK_farmer_import_decision|0|BTREE|companyId,documentId,selectionKey");
         expected.add("FarmerImportDecision|FK_farmer_import_document|1|BTREE|documentId");
+        expected.addAll(advanceLedgerIndexes());
         for (JoinColumn join : LEGACY_ONE_TO_ONE_COLUMNS) {
             expected.add(join.table() + "|IDX_SHARED_" + join.column() + "|1|BTREE|" + join.column());
         }
@@ -531,11 +539,111 @@ class DatabaseUpgradeTest {
         return expected;
     }
 
-    private void assertExpectedDocumentUploaderForeignKeys(Set<String> addedForeignKeys) {
-        assertEquals(Set.of("Document|FK_DOCUMENT_UPLOADED_BY|uploadedBy_id|User|id|NO ACTION|NO ACTION",
+    private void assertExpectedAddedForeignKeys(Set<String> addedForeignKeys) {
+        Set<String> expected = new LinkedHashSet<>(List.of(
+                "Document|FK_DOCUMENT_UPLOADED_BY|uploadedBy_id|User|id|NO ACTION|NO ACTION",
                 "FarmerImportDecision|FK_farmer_import_company|companyId|Company|id|NO ACTION|CASCADE",
-                "FarmerImportDecision|FK_farmer_import_document|documentId|Document|id|NO ACTION|CASCADE"), addedForeignKeys,
-                "Uploader and import decision foreign keys must match the reviewed schema");
+                "FarmerImportDecision|FK_farmer_import_document|documentId|Document|id|NO ACTION|CASCADE",
+                "AdvancePayment|FK_advance_payment_company|payingCompany_id|Company|id|NO ACTION|NO ACTION",
+                "AdvancePayment|FK_advance_payment_farmer|farmer_id|UserCustomer|id|NO ACTION|NO ACTION",
+                "AdvancePayment|FK_advance_payment_collection_point|collectionPoint_id|Facility|id|NO ACTION|NO ACTION",
+                "AdvancePayment|FK_advance_payment_recorded_by|recordedBy_id|User|id|NO ACTION|NO ACTION",
+                "AdvancePayment|FK_advance_payment_receipt_document|receiptDocument_id|Document|id|NO ACTION|NO ACTION",
+                "AdvancePayment|FK_advance_payment_confirmed_by|confirmedBy_id|User|id|NO ACTION|NO ACTION",
+                "AdvancePayment|FK_advance_payment_confirmed_by_company|confirmedByCompany_id|Company|id|NO ACTION|NO ACTION",
+                "AdvanceAllocation|FK_advance_allocation_payment|advancePayment_id|AdvancePayment|id|NO ACTION|NO ACTION",
+                "AdvanceAllocation|FK_advance_allocation_stock_order|stockOrder_id|StockOrder|id|NO ACTION|NO ACTION",
+                "AdvanceAllocation|FK_advance_allocation_payment_record|payment_id|Payment|id|NO ACTION|NO ACTION",
+                "AdvanceAllocation|FK_advance_allocation_recorded_by|recordedBy_id|User|id|NO ACTION|NO ACTION",
+                "AdvanceAllocation|FK_advance_allocation_confirmed_by|confirmedBy_id|User|id|NO ACTION|NO ACTION",
+                "AdvanceAllocation|FK_advance_allocation_reversal_of|reversalOf_id|AdvanceAllocation|id|NO ACTION|NO ACTION",
+                "AdvanceAdjustment|FK_advance_adjustment_payment|advancePayment_id|AdvancePayment|id|NO ACTION|NO ACTION",
+                "AdvanceAdjustment|FK_advance_adjustment_allocation|allocation_id|AdvanceAllocation|id|NO ACTION|NO ACTION",
+                "AdvanceAdjustment|FK_advance_adjustment_recorded_by|recordedBy_id|User|id|NO ACTION|NO ACTION",
+                "AdvanceAdjustment|FK_advance_adjustment_approved_by|approvedBy_id|User|id|NO ACTION|NO ACTION"));
+        assertEquals(expected, addedForeignKeys,
+                "Uploader, import decision and advance-ledger foreign keys must match the reviewed schema");
+    }
+
+    private Set<String> advanceLedgerColumns() {
+        return new LinkedHashSet<>(List.of(
+                "AdvancePayment|id|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|creationTimestamp|datetime(6)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|updateTimestamp|datetime(6)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|activeSeasonKey|varchar(255)|YES|<NULL>|utf8mb4|utf8mb4_0900_ai_ci",
+                "AdvancePayment|advanceDate|date|NO|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|amount|decimal(38,2)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|confirmedAt|datetime(6)|YES|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|currency|varchar(255)|NO|<NULL>|utf8mb4|utf8mb4_0900_ai_ci",
+                "AdvancePayment|entityVersion|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|paymentMethod|enum('BANK_TRANSFER','CASH','CASH_VIA_COLLECTOR','CHEQUE')|NO|<NULL>|utf8mb4|utf8mb4_0900_ai_ci",
+                "AdvancePayment|receiptNumber|varchar(255)|YES|<NULL>|utf8mb4|utf8mb4_0900_ai_ci",
+                "AdvancePayment|receiptUploadedAt|datetime(6)|YES|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|recordedAt|datetime(6)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|season|varchar(32)|NO|<NULL>|utf8mb4|utf8mb4_0900_ai_ci",
+                "AdvancePayment|status|enum('CONFIRMED','RECORDED','REVERSED')|NO|<NULL>|utf8mb4|utf8mb4_0900_ai_ci",
+                "AdvancePayment|collectionPoint_id|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|confirmedBy_id|bigint|YES|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|confirmedByCompany_id|bigint|YES|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|farmer_id|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|payingCompany_id|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|receiptDocument_id|bigint|YES|<NULL>|<NONE>|<NONE>",
+                "AdvancePayment|recordedBy_id|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|id|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|creationTimestamp|datetime(6)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|updateTimestamp|datetime(6)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|amount|decimal(38,2)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|confirmedAt|datetime(6)|YES|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|currency|varchar(255)|NO|<NULL>|utf8mb4|utf8mb4_0900_ai_ci",
+                "AdvanceAllocation|entityVersion|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|recordedAt|datetime(6)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|status|enum('CONFIRMED','RECORDED','REVERSED')|NO|<NULL>|utf8mb4|utf8mb4_0900_ai_ci",
+                "AdvanceAllocation|advancePayment_id|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|confirmedBy_id|bigint|YES|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|payment_id|bigint|YES|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|recordedBy_id|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|reversalOf_id|bigint|YES|<NULL>|<NONE>|<NONE>",
+                "AdvanceAllocation|stockOrder_id|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAdjustment|id|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAdjustment|creationTimestamp|datetime(6)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAdjustment|updateTimestamp|datetime(6)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAdjustment|amount|decimal(38,2)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAdjustment|approvedAt|datetime(6)|YES|<NULL>|<NONE>|<NONE>",
+                "AdvanceAdjustment|entityVersion|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAdjustment|reason|varchar(500)|NO|<NULL>|utf8mb4|utf8mb4_0900_ai_ci",
+                "AdvanceAdjustment|recordedAt|datetime(6)|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAdjustment|status|enum('CONFIRMED','RECORDED','REVERSED')|NO|<NULL>|utf8mb4|utf8mb4_0900_ai_ci",
+                "AdvanceAdjustment|type|enum('ADVANCE_REVERSAL','ALLOCATION_REVERSAL','CORRECTION')|NO|<NULL>|utf8mb4|utf8mb4_0900_ai_ci",
+                "AdvanceAdjustment|advancePayment_id|bigint|NO|<NULL>|<NONE>|<NONE>",
+                "AdvanceAdjustment|allocation_id|bigint|YES|<NULL>|<NONE>|<NONE>",
+                "AdvanceAdjustment|approvedBy_id|bigint|YES|<NULL>|<NONE>|<NONE>",
+                "AdvanceAdjustment|recordedBy_id|bigint|NO|<NULL>|<NONE>|<NONE>"));
+    }
+
+    private Set<String> advanceLedgerIndexes() {
+        return new LinkedHashSet<>(List.of(
+                "AdvancePayment|PRIMARY|0|BTREE|id",
+                "AdvancePayment|UK_advance_payment_active_season|0|BTREE|activeSeasonKey",
+                "AdvancePayment|idx_advance_payment_company_season|1|BTREE|payingCompany_id,season",
+                "AdvancePayment|idx_advance_payment_farmer_status|1|BTREE|farmer_id,status",
+                "AdvancePayment|idx_advance_payment_collection_point|1|BTREE|collectionPoint_id",
+                "AdvancePayment|FK_advance_payment_recorded_by|1|BTREE|recordedBy_id",
+                "AdvancePayment|FK_advance_payment_receipt_document|1|BTREE|receiptDocument_id",
+                "AdvancePayment|FK_advance_payment_confirmed_by|1|BTREE|confirmedBy_id",
+                "AdvancePayment|FK_advance_payment_confirmed_by_company|1|BTREE|confirmedByCompany_id",
+                "AdvanceAllocation|PRIMARY|0|BTREE|id",
+                "AdvanceAllocation|idx_advance_allocation_lookup|1|BTREE|advancePayment_id,stockOrder_id,payment_id",
+                "AdvanceAllocation|idx_advance_allocation_stock_order|1|BTREE|stockOrder_id",
+                "AdvanceAllocation|idx_advance_allocation_status|1|BTREE|advancePayment_id,status",
+                "AdvanceAllocation|FK_advance_allocation_payment_record|1|BTREE|payment_id",
+                "AdvanceAllocation|FK_advance_allocation_recorded_by|1|BTREE|recordedBy_id",
+                "AdvanceAllocation|FK_advance_allocation_confirmed_by|1|BTREE|confirmedBy_id",
+                "AdvanceAllocation|FK_advance_allocation_reversal_of|1|BTREE|reversalOf_id",
+                "AdvanceAdjustment|PRIMARY|0|BTREE|id",
+                "AdvanceAdjustment|idx_advance_adjustment_payment_status|1|BTREE|advancePayment_id,status",
+                "AdvanceAdjustment|idx_advance_adjustment_allocation|1|BTREE|allocation_id",
+                "AdvanceAdjustment|FK_advance_adjustment_recorded_by|1|BTREE|recordedBy_id",
+                "AdvanceAdjustment|FK_advance_adjustment_approved_by|1|BTREE|approvedBy_id"));
     }
 
     private void assertFixtureDataPreserved(String sourceFixtureDataSha256, DataSource dataSource) throws Exception {
