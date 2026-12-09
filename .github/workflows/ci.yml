@@ -25,6 +25,13 @@ jobs:
   test:
     uses: ./.github/workflows/_test.yml
 
+  # The same suite on PostgreSQL. The check name is test-postgresql / Test, so the
+  # required test / Test check keeps its meaning.
+  test-postgresql:
+    uses: ./.github/workflows/_test.yml
+    with:
+      database: postgresql
+
   # Pull requests: the image is only built, so it does not wait for the tests.
   image-check:
     if: github.event_name == 'pull_request'
@@ -41,6 +48,8 @@ jobs:
   # Main: the image is published only after the tests pass.
   image:
     if: github.event_name == 'push'
+    # Kept on the MySQL job while the PostgreSQL job is being rolled out; move it to
+    # [test, test-postgresql] once that job is green on main and required.
     needs: test
     permissions:
       contents: read
