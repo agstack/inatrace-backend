@@ -37,13 +37,15 @@ foreign key (after the cleanup migration removes any Hibernate duplicate), the
 idempotency columns and unique indexes on `UserCustomer` and `Plot`, the
 intended indexes, and the removal of all 28 obsolete unique indexes. The target preserves the graph
 through update, validate and restart; verifies the document-uploader
-column/FK/index, authentication-token expiration index, and the new
-`FarmerImportDecision` table with its uniqueness constraint; and performs current
+column/FK/index, authentication-token expiration index, the new
+`FarmerImportDecision` table with its uniqueness constraint, and the three new
+advance-ledger tables (`AdvancePayment`, `AdvanceAllocation`,
+`AdvanceAdjustment`); and performs current
 JPA writes for shared facility locations, stock, and processing metadata. The
 effective SQL plus custom-JPA Flyway resolver rejects pending migrations and
 validates the historical SQL checksums against current migration resources. A
 negative control changes a historical SQL checksum and verifies that validation
-fails. The six custom JPA delta migrations are checked by version, type and
+fails. The seven custom JPA delta migrations are checked by version, type and
 script, with null checksums: the application's JPA resolver does not provide
 checksums for their contents. The idempotency migration is responsible for the
 nullable `client_request_id` columns and their unique indexes on `UserCustomer`
