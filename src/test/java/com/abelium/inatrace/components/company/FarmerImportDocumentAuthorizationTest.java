@@ -610,6 +610,8 @@ class FarmerImportDocumentAuthorizationTest extends AbstractMySqlIntegrationTest
                 first.getCell(2).setCellValue(name);
                 var second = book.getSheetAt(0).createRow(6);
                 for (var cell : first) second.createCell(cell.getColumnIndex()).setCellValue(cell.getStringCellValue());
+                // Case must not matter, as on MySQL: the two rows are the same farmer.
+                second.getCell(2).setCellValue(name.toUpperCase(java.util.Locale.ROOT));
                 if (withoutIdentifiers) {
                     first.removeCell(first.getCell(0));
                     second.removeCell(second.getCell(0));

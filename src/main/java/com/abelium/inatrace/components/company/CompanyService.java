@@ -431,7 +431,8 @@ public class CompanyService extends BaseService {
 	 * Farmers an imported row is considered a duplicate of: by company-internal ID when the row has
 	 * one and it matches, otherwise by name, surname and city. existsUserCustomer and
 	 * addPlotsToExistingFarmer must agree on this, or a row reported as a duplicate gets its plots
-	 * silently dropped.
+	 * silently dropped. The comparisons are normalized (case and accents) so MySQL and PostgreSQL
+	 * behave identically.
 	 */
 	private List<UserCustomer> findMatchingUserCustomers(ApiUserCustomer apiUserCustomer) {
 		if (StringUtils.isNotBlank(apiUserCustomer.getFarmerCompanyInternalId())) {

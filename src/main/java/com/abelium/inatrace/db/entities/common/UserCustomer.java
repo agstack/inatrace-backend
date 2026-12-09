@@ -20,9 +20,13 @@ import java.util.Set;
 	@NamedQuery(name = "UserCustomer.getUserCustomerByCompanyIdAndType",
 			    query = "SELECT u FROM UserCustomer u WHERE u.company.id = :companyId AND u.type = :type"),
 	@NamedQuery(name = "UserCustomer.getUserCustomerByNameSurnameAndCity",
-			    query = "SELECT u FROM UserCustomer u WHERE u.company.id = :companyId AND u.name = :name AND u.surname = :surname AND u.userCustomerLocation.address.city = :city"),
+			    query = "SELECT u FROM UserCustomer u WHERE u.company.id = :companyId"
+			    		+ " AND SEARCH_NORMALIZE(u.name) = SEARCH_NORMALIZE(cast(:name as string))"
+			    		+ " AND SEARCH_NORMALIZE(u.surname) = SEARCH_NORMALIZE(cast(:surname as string))"
+			    		+ " AND SEARCH_NORMALIZE(u.userCustomerLocation.address.city) = SEARCH_NORMALIZE(cast(:city as string))"),
 	@NamedQuery(name = "UserCustomer.getUserCustomerByCompanyAndInternalId",
-			    query = "SELECT u FROM UserCustomer u WHERE u.company.id = :companyId AND u.farmerCompanyInternalId = :internalId"),
+			    query = "SELECT u FROM UserCustomer u WHERE u.company.id = :companyId"
+			    		+ " AND SEARCH_NORMALIZE(u.farmerCompanyInternalId) = SEARCH_NORMALIZE(cast(:internalId as string))"),
 	@NamedQuery(name = "UserCustomer.getUserCustomerByCompanyAndClientRequestId",
 			    query = "SELECT u FROM UserCustomer u WHERE u.company.id = :companyId AND u.clientRequestId = :clientRequestId"),
 	@NamedQuery(name = "UserCustomer.countCompanyFarmers",
