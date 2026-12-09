@@ -71,7 +71,8 @@ class DatabaseUpgradeTest {
             "2026.10.17.12.00", "com.abelium.inatrace.db.migrations.V2026_10_17_12_00__Add_Authentication_Token_Expiration_Index",
             "2026.10.21.12.00", "com.abelium.inatrace.db.migrations.V2026_10_21_12_00__Deduplicate_Document_Uploader_Foreign_Keys",
             "2026.11.20.12.00", "com.abelium.inatrace.db.migrations.V2026_11_20_12_00__Update_Country_Coordinates",
-            "2026.12.04.13.00", "com.abelium.inatrace.db.migrations.V2026_12_04_13_00__Add_Client_Request_Id");
+            "2026.12.04.13.00", "com.abelium.inatrace.db.migrations.V2026_12_04_13_00__Add_Client_Request_Id",
+            "2026.12.04.14.00", "com.abelium.inatrace.db.migrations.V2026_12_04_14_00__Add_Facility_Display_Order");
     private static final List<JoinColumn> LEGACY_ONE_TO_ONE_COLUMNS = List.of(
             new JoinColumn("UserCustomer", "userCustomerLocation_id"),
             new JoinColumn("Company", "logo_id"), new JoinColumn("Facility", "facilityLocation_id"),
@@ -478,12 +479,13 @@ class DatabaseUpgradeTest {
             assertEquals(Set.of("FarmerImportDecision"), difference(target.tables(), source.tables()), "Unexpected added tables");
             assertTrue(difference(source.tables(), target.tables()).isEmpty(), "Target must not remove source tables");
             Set<String> addedColumns = difference(target.columns(), source.columns());
-            assertEquals(7, addedColumns.size(), "Unexpected added columns: " + addedColumns + "; see docs/stability/database-upgrade.md");
+            assertEquals(8, addedColumns.size(), "Unexpected added columns: " + addedColumns + "; see docs/stability/database-upgrade.md");
             for (String prefix : List.of("Document|uploadedBy_id|bigint|YES|<NULL>|", "FarmerImportDecision|id|bigint|NO|",
                     "FarmerImportDecision|companyId|bigint|NO|", "FarmerImportDecision|documentId|bigint|NO|",
                     "FarmerImportDecision|selectionKey|varchar(64)|NO|",
                     "Plot|client_request_id|varchar(64)|YES|<NULL>|",
-                    "UserCustomer|client_request_id|varchar(64)|YES|<NULL>|")) {
+                    "UserCustomer|client_request_id|varchar(64)|YES|<NULL>|",
+                    "Facility|display_order|int|YES|<NULL>|")) {
                 assertTrue(addedColumns.stream().anyMatch(column -> column.startsWith(prefix)), "Missing expected column: " + prefix);
             }
             assertTrue(difference(source.columns(), target.columns()).isEmpty(), "Target must not remove source columns");
@@ -512,6 +514,7 @@ class DatabaseUpgradeTest {
         expected.add("Document|IDX_DOCUMENT_UPLOADED_BY|1|BTREE|uploadedBy_id");
         expected.add("Plot|uk_plot_farmer_client_request|0|BTREE|farmer_id,client_request_id");
         expected.add("UserCustomer|uk_usercustomer_company_client_request|0|BTREE|company_id,client_request_id");
+        expected.add("Facility|IDX_FACILITY_COMPANY_DISPLAY_ORDER|1|BTREE|company_id,display_order");
         expected.add("FarmerImportDecision|PRIMARY|0|BTREE|id");
         expected.add("FarmerImportDecision|UK_farmer_import_decision|0|BTREE|companyId,documentId,selectionKey");
         expected.add("FarmerImportDecision|FK_farmer_import_document|1|BTREE|documentId");

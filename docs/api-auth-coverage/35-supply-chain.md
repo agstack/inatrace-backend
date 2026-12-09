@@ -1,8 +1,8 @@
 # Supply Chain authorization matrix — #35
 
-The current application registers **51** operations in the nine controllers
+The current application registers **52** operations in the nine controllers
 named by #35. This is a route inventory and work ledger, not a claim that all
-51 are covered yet. Each row needs an entitled request with a real fixture, a
+52 are covered yet. Each row needs an entitled request with a real fixture, a
 foreign-tenant request, and an anonymous request. Refused bodies must exclude
 the fixture marker; refused writes must leave database state unchanged. A
 `Pending` row is not counted as covered, even if its service appears to check
@@ -56,6 +56,7 @@ requests use a loopback HTTP server; rejected requests must not reach it.
 | GET | `/api/chain/facility/{id}` | Owner or product-connected company if public facility | `FacilityApiAuthTest#facilityReadsAreScopedToOwningCompany`; `#connectedPublicSellerIsVisibleButUnrelatedTenantIsNot` | Verified |
 | GET | `/api/chain/facility/{id}/detail` | Enrolled in facility owner company | `FacilityApiAuthTest#facilityReadsAreScopedToOwningCompany` | Verified |
 | PUT | `/api/chain/facility` | Company admin of existing/new facility owner; nested IDs scoped | `FacilityApiAuthTest#facilityUpdateAndCreationRejectForeignCompanyWithoutMutation`; `#facilityCannotAttachUnrelatedTenantsFinalProduct`; `#facilityCanAttachFinalProductFromConnectedValueChain` | Verified; final-product association guard fixed here |
+| PUT | `/api/chain/facility/order/company/{companyId}` | Company admin of path company; every facility ID scoped and active | `FacilityApiAuthTest#companyAdminCanReorderFacilitiesAndOrderPersists`; `#reorderRejectsForeignFacilityWithoutChangingOrder`; `#reorderRequiresCompanyAdmin` | Verified |
 | PUT | `/api/chain/facility/{id}/activate` | Company admin of facility owner; status unchanged on denial | `FacilityApiAuthTest#foreignUserCannotActivateOrDeactivateFacility` | Verified |
 | PUT | `/api/chain/facility/{id}/deactivate` | Company admin of facility owner; status unchanged on denial | `FacilityApiAuthTest#foreignUserCannotActivateOrDeactivateFacility` | Verified |
 | DELETE | `/api/chain/facility/{id}` | Company admin of facility owner; dependencies unchanged on denial | `FacilityApiAuthTest#rejectedFacilityDeletePreservesFacilityAndLocation`; `#ownerCannotDeleteFacilityWithStockHistory` | Verified |
