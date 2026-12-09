@@ -19,6 +19,13 @@ mvn verify
 The tests run against a real MySQL that Testcontainers starts, so Docker must be
 running. All of them must pass before a pull request is merged.
 
+`mvn clean verify` also writes the JaCoCo report to `target/site/jacoco`. Use
+`clean` for a reproducible local measurement: without it, JaCoCo can append to
+an existing `target/jacoco.exec` and mix executions. CI publishes the report as
+the `backend-coverage` artifact; it is informational and does not gate the
+build. If the suite fails before the `verify` phase, the report may not exist
+and the upload step only emits a warning.
+
 - A new or changed endpoint needs a test over the real security filter chain: a
   success case, a user from another company, and an unauthenticated request.
 - Add new routes to `docs/api-auth-coverage/routes.tsv`. `ApiRouteInventoryTest`
