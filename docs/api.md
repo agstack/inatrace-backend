@@ -296,8 +296,23 @@ Currency service manages exchange rate data retrieval and currency conversion.
 
 ### Exchange rate retrieval
 
-The service uses [exchangeratesapi.io](http://exchangeratesapi.io/) API for fetching currency conversion rates. It runs daily at 00:01 system time. The API is limited to 250 requests per day.
+The service uses [Frankfurter v2](https://frankfurter.dev/) as the primary
+provider for current and historical EUR-based rates. Frankfurter requires no API
+key. The legacy `exchangeratesapi.io`/apilayer integration remains available as
+an optional fallback when its API key is configured. The refresh runs daily at
+00:01 system time.
+
+A failed primary request can be filled from the legacy fallback. A partial
+response is filled only for the missing currencies; a primary quote always wins.
+If both providers fail, stored rates remain untouched and no invalid rate is
+persisted.
 
 ### Currency conversion
 
-The service exposes methods `convert` and `convertAtDate` to convert between any two supported currencies. `convert` uses the latest localy stored rate. `convertAtDate` uses the rate at the specified date. If the exchange rate for the specified date is not stored locally it fetches it from the API.
+The service exposes methods `convert` and `convertAtDate` to convert between any
+two supported currencies. `convert` uses the latest locally stored rate.
+`convertAtDate` uses the latest stored rate on or before the specified GMT date.
+If no rate is stored for that date, it fetches the date from the provider.
+Weekends and holidays therefore use the most recent preceding rate. Missing
+rates produce a controlled `UPSTREAM_HTTP_ERROR` (HTTP 503) for authenticated
+conversions; public payloads use `convertAtDateOrNull` and degrade to `null`.

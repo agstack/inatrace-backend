@@ -31,7 +31,7 @@ public class CurrencyController {
             @PathVariable("value") BigDecimal value,
             @PathVariable("from") String from,
             @PathVariable("to") String to,
-            @PathVariable("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date date) {
+            @PathVariable("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date date) throws ApiException {
         return currencyService.convertAtDate(from, to, value, date);
     }
 
