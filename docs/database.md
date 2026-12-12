@@ -58,6 +58,8 @@ Some items have names, descriptions and other data in multiple languages. To ena
 - ProductTypeTranslation
 - SemiProductTranslation
 
+Export labels (sheet names, column headers and value labels such as gender or payment purpose) are not stored in the database. They come from `src/main/resources/i18n/messages_<code>.properties`, one file per language. The files are saved as UTF-8 and read as UTF-8, so translations can be written as plain text; `\uXXXX` escapes still work.
+
 ## Schema and data updates
 
 Flyway is used to update the database when adding, changing or removing rows or columns. Here's how to configure a migration:
