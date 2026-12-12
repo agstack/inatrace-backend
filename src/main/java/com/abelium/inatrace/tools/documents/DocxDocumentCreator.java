@@ -209,7 +209,13 @@ public class DocxDocumentCreator implements Closeable {
 	}
 
 	private void setParagraphText(XWPFParagraph p, BookmarkValue replacement, CTBookmark bookmark) {
-	    if (replacement == null) {
+	    if (!hasText(replacement)) {
+	        // A null or empty value must not leave the template placeholder behind:
+	        // the bookmark marker is removed right after, so the document would keep
+	        // text that looks unfilled and could no longer be traced back to a
+	        // bookmark. Table cells already replace the whole cell content, so this
+	        // keeps paragraphs consistent with them.
+	        removePlaceholder(p, bookmark);
 	        return;
 	    }
 	    for (Paragraph par : replacement.getParagraphs()) {
@@ -243,20 +249,45 @@ public class DocxDocumentCreator implements Closeable {
                 } catch (Exception e) {}
 				
 				// insert replacement
+				removePlaceholder(p, bookmark);
 				Node nextNode = bookmark.getDomNode().getNextSibling();
-				while (!(nextNode.getNodeName().contains("bookmarkEnd"))) {
-                    p.getCTP().getDomNode().removeChild(nextNode);
-                    Node node = bookmark.getDomNode().getNextSibling();
-                    if (node == null) {
-                        break;
-                    } else {
-                        nextNode = node;
-                    }
-                }
 				p.getCTP().getDomNode().insertBefore(run.getCTR().getDomNode(), nextNode);
 			}
 		}
         
+	}
+
+	/**
+	 * Whether the value carries any text to insert. A value built from an empty
+	 * string has no parts at all, and {@code null} is passed by providers that have
+	 * nothing to offer for the bookmark.
+	 */
+	private boolean hasText(BookmarkValue value) {
+	    if (value == null) {
+	        return false;
+	    }
+	    for (Paragraph par : value.getParagraphs()) {
+	        for (Part part : par.getParts()) {
+	            if (part.getValue() != null && !part.getValue().isEmpty()) {
+	                return true;
+	            }
+	        }
+	    }
+	    return false;
+	}
+
+	/**
+	 * Removes the template content between the bookmark start and its bookmark end,
+	 * which is the placeholder run the replacement takes the place of. The marker
+	 * itself is removed by the caller.
+	 */
+	private void removePlaceholder(XWPFParagraph p, CTBookmark bookmark) {
+	    Node nextNode = bookmark.getDomNode().getNextSibling();
+	    while (nextNode != null && !nextNode.getNodeName().contains("bookmarkEnd")) {
+	        Node node = nextNode.getNextSibling();
+	        p.getCTP().getDomNode().removeChild(nextNode);
+	        nextNode = node;
+	    }
 	}
 
 	private void setParagraphText(XWPFParagraph paragraph, BookmarkHtmlValue replacement) {
