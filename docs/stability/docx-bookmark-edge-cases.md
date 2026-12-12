@@ -2,10 +2,13 @@
 
 ## Context
 
-Issue #226 covers edge cases exposed by the `DocxDocumentCreatorTest` added for
+Issue #226 recorded edge cases exposed by the `DocxDocumentCreatorTest` added for
 #225. The creator fills `.docx` templates by replacing `@Bookmark` values in
 paragraphs, tables, headers and footers, and also supports hyperlink parts and
 HTML through `altChunk`.
+
+The findings are now separate issues: the HTML/`altChunk` hang was fixed in #230,
+the null and empty behaviour in #247, and #245, #246 and #248 remain open.
 
 The tests use synthetic templates. The deployment templates are not in the
 repository, so this investigation does not establish which of these paths
@@ -22,6 +25,10 @@ data or external document directory was used.
 ## Findings
 
 ### 1. HTML `altChunk` insertion can hang or fail
+
+Fixed in #230: the cursor loop described below was replaced by typed insertion
+into the owning body, header/footer or table cell, and the table-cell path no
+longer fails. The description stays as the record of what was observed.
 
 `DocxDocumentCreator.setParagraphText(XWPFParagraph, BookmarkHtmlValue)` creates
 an `XmlCursor` at the paragraph, moves to its end and loops until it finds a
@@ -130,8 +137,10 @@ When a bookmark maps to `null` or an empty value, the bookmark marker is removed
 but the template placeholder run remains. The document then contains a
 placeholder that looks like unfilled content.
 
-**Intended contract:** decide whether the placeholder must be removed. If an
-empty value is allowed, the resulting document should be unambiguous.
+**Decision (#247): no text means no placeholder.** The placeholder run is removed
+together with the bookmark marker, which is what a table cell already did. An
+unmatched bookmark keeps both, so a gap is still traceable. Covered by
+`DocxDocumentCreatorTest#removesPlaceholderForNullOrEmptyValuesAndKeepsUnmatchedBookmarks`.
 
 ### 5. A table cell replaces only its first bookmark
 

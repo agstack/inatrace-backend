@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Characterization tests for {@link DocxDocumentCreator}. The templates are
  * synthetic; deployment-provided templates are not exercised here. Known edge
- * cases that pin current behavior are tracked in #226.
+ * cases that pin current behavior are tracked in #245, #246 and #248.
  */
 class DocxDocumentCreatorTest {
 
@@ -209,7 +209,7 @@ class DocxDocumentCreatorTest {
     }
 
     @Test
-    void removesBookmarkMarkersButKeepsPlaceholderForNullOrEmptyValues() throws Exception {
+    void removesPlaceholderForNullOrEmptyValuesAndKeepsUnmatchedBookmarks() throws Exception {
         byte[] template = template(doc -> {
             bookmark(doc.createParagraph(), "nullValue", 1);
             bookmark(doc.createParagraph(), "emptyValue", 2);
@@ -222,14 +222,15 @@ class DocxDocumentCreatorTest {
         byte[] result = fill(form);
 
         try (XWPFDocument doc = read(result)) {
-            // Current behaviour: the bookmark marker is removed, but null, empty and
-            // missing values leave the placeholder run in place. Whether that is
-            // acceptable is tracked in #226.
-            assertEquals(PLACEHOLDER, doc.getParagraphs().get(0).getText());
-            assertEquals(PLACEHOLDER, doc.getParagraphs().get(1).getText());
-            assertEquals(PLACEHOLDER, doc.getParagraphs().get(2).getText());
+            // A null or empty value removes the placeholder together with the marker
+            // (#247). An unmatched bookmark keeps both, so the gap is still traceable.
+            assertEquals("", doc.getParagraphs().get(0).getText());
+            assertEquals("", doc.getParagraphs().get(1).getText());
+            assertTrue(doc.getParagraphs().get(0).getRuns().isEmpty());
+            assertTrue(doc.getParagraphs().get(1).getRuns().isEmpty());
             assertTrue(doc.getParagraphs().get(0).getCTP().getBookmarkStartList().isEmpty());
             assertTrue(doc.getParagraphs().get(1).getCTP().getBookmarkStartList().isEmpty());
+            assertEquals(PLACEHOLDER, doc.getParagraphs().get(2).getText());
             assertEquals("missingValue",
                     doc.getParagraphs().get(2).getCTP().getBookmarkStartList().get(0).getName());
         }
