@@ -8,8 +8,8 @@ paragraphs, tables, headers and footers, and also supports hyperlink parts and
 HTML through `altChunk`.
 
 The findings are now separate issues: the HTML/`altChunk` hang was fixed in #230,
-the null and empty behaviour in #247, the hyperlink in #245, and #246 and #248
-remain open.
+the null and empty behaviour in #247, the hyperlink in #245, the multi-line value
+in #246, and #248 remains open.
 
 The tests use synthetic templates. The deployment templates are not in the
 repository, so this investigation does not establish which of these paths
@@ -130,8 +130,10 @@ paragraph parts. `setParagraphText` inserts each part before the same
 `bookmarkEnd`; inserting the next part removes the previous run, so only the last
 line remains. The tests confirm that the first line is lost.
 
-**Intended contract:** either create the requested paragraphs/line breaks, or
-document and validate that only single-line values are supported.
+**Decision (#246): the lines stay in the paragraph, separated by a line break.**
+Turning them into new paragraphs would reflow the template, so the replacement
+inserts a `w:br` between the lines instead. Covered by
+`DocxDocumentCreatorTest#keepsBothLinesOfAMultiLineValueSeparatedByABreak`.
 
 ### 4. Null and empty values leave the placeholder
 

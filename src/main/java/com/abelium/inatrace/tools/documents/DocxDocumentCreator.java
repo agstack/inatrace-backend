@@ -218,52 +218,104 @@ public class DocxDocumentCreator implements Closeable {
 	        removePlaceholder(p, bookmark);
 	        return;
 	    }
+	    // The template run carries the font the value must use, and removing the
+	    // placeholder removes that run: read it before clearing the paragraph.
+	    String templateFontFamily = firstFontFamily(p);
+	    int templateFontSize = firstFontSize(p);
+	    removePlaceholder(p, bookmark);
+	    boolean firstLine = true;
 	    for (Paragraph par : replacement.getParagraphs()) {
-			for (Part part : par.getParts()) {
-				XWPFRun run = part.createRun(p);
-				
-				// font family
-				if (part.getFontFamily() == null) {
-		            try {
-		                if (p.getRuns() != null) {
-		                    for (XWPFRun r : p.getRuns()) {
-		                        if (r.getFontFamily() != null) {
-		                            run.setFontFamily(r.getFontFamily());
-		                            break;
-		                        }
-		                    }
-		                }
-		            } catch (Exception e) {}
-		        }
-				
-				// font size
-				try {
-                    if (p.getRuns() != null) {
-                        for (XWPFRun r : p.getRuns()) {
-                            if (r.getFontSize() > 0) {
-                                run.setFontSize(r.getFontSize());
-                                break;
-                            }
-                        }
-                    }
-                } catch (Exception e) {}
-				
-				// insert replacement
-				removePlaceholder(p, bookmark);
-				Node nextNode = bookmark.getDomNode().getNextSibling();
-				Node insertion = run.getCTR().getDomNode();
-				Node owner = insertion.getParentNode();
-				if (owner != null && "hyperlink".equals(owner.getLocalName())) {
-				    // A hyperlink part creates its run inside a w:hyperlink that is
-				    // appended to the end of the paragraph. Moving the run alone would
-				    // leave the element empty and the text unclickable (#245), so move
-				    // the element that owns it.
-				    insertion = owner;
-				}
-				p.getCTP().getDomNode().insertBefore(insertion, nextNode);
-			}
-		}
-        
+	        if (!firstLine) {
+	            insertLineBreak(p, bookmark);
+	        }
+	        firstLine = false;
+	        for (Part part : par.getParts()) {
+	            XWPFRun run = part.createRun(p);
+	            if (part.getFontFamily() == null && templateFontFamily != null) {
+	                run.setFontFamily(templateFontFamily);
+	            }
+	            if (templateFontSize > 0) {
+	                run.setFontSize(templateFontSize);
+	            }
+	            insertAtBookmark(p, bookmark, run);
+	        }
+	    }
+	}
+
+	/**
+	 * Inserts the replacement of a part before the bookmark end. A hyperlink part
+	 * creates its run inside a w:hyperlink that is appended to the end of the
+	 * paragraph; moving the run alone would leave the element empty and the text
+	 * unclickable (#245), so the element that owns it moves instead.
+	 */
+	private void insertAtBookmark(XWPFParagraph p, CTBookmark bookmark, XWPFRun run) {
+	    Node insertion = run.getCTR().getDomNode();
+	    Node owner = insertion.getParentNode();
+	    if (owner != null && "hyperlink".equals(owner.getLocalName())) {
+	        insertion = owner;
+	    }
+	    // Anchor on the bookmark end, not on the first sibling: the replacements and
+	    // the line breaks already inserted sit between the bookmark start and it, and
+	    // anchoring on the first sibling would reverse their order.
+	    p.getCTP().getDomNode().insertBefore(insertion, bookmarkEnd(bookmark));
+	}
+
+	/**
+	 * The bookmark end node that closes this bookmark, or {@code null} when the
+	 * template has none: the caller then appends, which keeps the text in the
+	 * paragraph.
+	 */
+	private Node bookmarkEnd(CTBookmark bookmark) {
+	    Node node = bookmark.getDomNode().getNextSibling();
+	    while (node != null && !node.getNodeName().contains("bookmarkEnd")) {
+	        node = node.getNextSibling();
+	    }
+	    return node;
+	}
+
+	/**
+	 * Keeps a multi-line value inside the paragraph: the lines stay together and the
+	 * template keeps its shape, instead of the value turning into new paragraphs
+	 * (#246).
+	 */
+	private void insertLineBreak(XWPFParagraph p, CTBookmark bookmark) {
+	    XWPFRun lineBreak = p.createRun();
+	    lineBreak.addBreak();
+	    insertAtBookmark(p, bookmark, lineBreak);
+	}
+
+	/**
+	 * The font family of the template run the bookmark sits in, or {@code null} when
+	 * no run carries one.
+	 */
+	private String firstFontFamily(XWPFParagraph p) {
+	    try {
+	        for (XWPFRun r : p.getRuns()) {
+	            if (r.getFontFamily() != null) {
+	                return r.getFontFamily();
+	            }
+	        }
+	    } catch (Exception e) {
+	        // A run whose font cannot be read is skipped, as before.
+	    }
+	    return null;
+	}
+
+	/**
+	 * The font size of the template run the bookmark sits in, or {@code -1} when no
+	 * run carries one.
+	 */
+	private int firstFontSize(XWPFParagraph p) {
+	    try {
+	        for (XWPFRun r : p.getRuns()) {
+	            if (r.getFontSize() > 0) {
+	                return r.getFontSize();
+	            }
+	        }
+	    } catch (Exception e) {
+	        // Same as above.
+	    }
+	    return -1;
 	}
 
 	/**
