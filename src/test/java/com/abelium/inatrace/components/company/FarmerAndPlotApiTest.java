@@ -1178,6 +1178,22 @@ class FarmerAndPlotApiTest extends AbstractMySqlIntegrationTest {
 	}
 
 	@Test
+	@DisplayName("A farmer export requested in Nepali uses the Nepali labels")
+	void farmerExportInNepaliUsesTheNepaliBundle() throws Exception {
+
+		// Spelled out rather than resolved through the message source: a missing messages_ne
+		// bundle falls back to the JVM locale's bundle, which the loop above cannot tell apart.
+		MvcResult result = mockMvc.perform(get("/api/company/userCustomers/" + acmeId + "/exportFarmerData")
+						.header("language", "NE")
+						.cookie(aliceSession))
+				.andReturn();
+
+		assertEquals(200, result.getResponse().getStatus(), body(result));
+		assertEquals(List.of("किसानहरू", "प्लटहरू"),
+				farmerExportSheetNames(result.getResponse().getContentAsByteArray()));
+	}
+
+	@Test
 	@DisplayName("Bob cannot export the farmer data of a company he does not belong to")
 	void foreignCompanyFarmerExportIsRejected() throws Exception {
 

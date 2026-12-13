@@ -58,6 +58,8 @@ Some items have names, descriptions and other data in multiple languages. To ena
 - ProductTypeTranslation
 - SemiProductTranslation
 
+Supported languages are English (`EN`), German (`DE`), Kinyarwanda (`RW`), Spanish (`ES`) and Nepali (`NE`). The same `Language` values are used for a user's language, a product label's language and the `language` request header. Nepali output keeps Gregorian dates; Bikram Sambat is not supported.
+
 Export labels (sheet names, column headers and value labels such as gender or payment purpose) are not stored in the database. They come from `src/main/resources/i18n/messages_<code>.properties`, one file per language. The files are saved as UTF-8 and read as UTF-8, so translations can be written as plain text; `\uXXXX` escapes still work.
 
 ## Schema and data updates
