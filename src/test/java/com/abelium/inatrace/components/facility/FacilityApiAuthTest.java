@@ -598,6 +598,160 @@ class FacilityApiAuthTest extends AbstractMySqlIntegrationTest {
         assertEquals(before, facilityCount(), "a rejected facility must not be written");
     }
 
+    // ------------------------------------------------------- facility order
+
+    @Test
+    void companyAdminCanReorderFacilitiesAndOrderPersists() throws Exception {
+        Long second = createFacility(em.find(Company.class, companyId), "ORDER-SECOND");
+        Long third = createFacility(em.find(Company.class, companyId), "ORDER-THIRD");
+
+        String body = "{\"facilityIds\":[" + third + "," + facilityId + "," + second + "]}";
+        MvcResult result = mockMvc.perform(put("/api/chain/facility/order/company/" + companyId)
+                        .cookie(ownerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andReturn();
+
+        assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+        String response = result.getResponse().getContentAsString();
+        assertTrue(response.indexOf("ORDER-THIRD") < response.indexOf(MARKER), response);
+        assertTrue(response.indexOf(MARKER) < response.indexOf("ORDER-SECOND"), response);
+
+        em.flush();
+        em.clear();
+        assertEquals(0, em.find(Facility.class, third).getDisplayOrder());
+        assertEquals(1, em.find(Facility.class, facilityId).getDisplayOrder());
+        assertEquals(2, em.find(Facility.class, second).getDisplayOrder());
+    }
+
+    @Test
+    void reorderRejectsForeignFacilityWithoutChangingOrder() throws Exception {
+        Facility acmeFacility = em.find(Facility.class, facilityId);
+        acmeFacility.setDisplayOrder(7);
+        em.flush();
+        em.clear();
+
+        Long rivalFacility = createFacility(em.find(Company.class, rivalCompanyId), "RIVAL-ORDER-35");
+        String body = "{\"facilityIds\":[" + rivalFacility + "]}";
+        MvcResult refused = mockMvc.perform(put("/api/chain/facility/order/company/" + companyId)
+                        .cookie(ownerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andReturn();
+
+        assertEquals(400, refused.getResponse().getStatus(), refused.getResponse().getContentAsString());
+        em.clear();
+        assertEquals(7, em.find(Facility.class, facilityId).getDisplayOrder());
+        assertNull(em.find(Facility.class, rivalFacility).getDisplayOrder());
+    }
+
+    @Test
+    void reorderRequiresCompanyAdmin() throws Exception {
+        User companyUser = user("facility-company-user-208@acme.test");
+        enroll(companyUser, em.find(Company.class, companyId), CompanyUserRole.COMPANY_USER);
+        Cookie companyUserSession = cookie(companyUser);
+
+        MvcResult refused = mockMvc.perform(put("/api/chain/facility/order/company/" + companyId)
+                        .cookie(companyUserSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"facilityIds\":[" + facilityId + "]}"))
+                .andReturn();
+
+        assertEquals(403, refused.getResponse().getStatus(), refused.getResponse().getContentAsString());
+        em.clear();
+        assertNull(em.find(Facility.class, facilityId).getDisplayOrder());
+    }
+
+    @Test
+    void reorderRejectsDuplicatesAndUnknownIdsWithoutChangingOrder() throws Exception {
+        Facility facility = em.find(Facility.class, facilityId);
+        facility.setDisplayOrder(3);
+        em.flush();
+        em.clear();
+
+        for (String body : List.of(
+                "{\"facilityIds\":[" + facilityId + "," + facilityId + "]}",
+                "{\"facilityIds\":[999999999]}")) {
+            MvcResult refused = mockMvc.perform(put("/api/chain/facility/order/company/" + companyId)
+                            .cookie(ownerSession)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andReturn();
+            assertEquals(400, refused.getResponse().getStatus(), refused.getResponse().getContentAsString());
+            em.clear();
+            assertEquals(3, em.find(Facility.class, facilityId).getDisplayOrder());
+        }
+    }
+
+    @Test
+    void emptyOrderClearsConfiguration() throws Exception {
+        Long second = createFacility(em.find(Company.class, companyId), "ORDER-CLEAR-SECOND");
+        Facility first = em.find(Facility.class, facilityId);
+        first.setDisplayOrder(0);
+        em.find(Facility.class, second).setDisplayOrder(1);
+        em.flush();
+        em.clear();
+
+        MvcResult cleared = mockMvc.perform(put("/api/chain/facility/order/company/" + companyId)
+                        .cookie(ownerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"facilityIds\":[]}"))
+                .andReturn();
+
+        assertEquals(200, cleared.getResponse().getStatus(), cleared.getResponse().getContentAsString());
+        em.flush();
+        em.clear();
+        assertNull(em.find(Facility.class, facilityId).getDisplayOrder());
+        assertNull(em.find(Facility.class, second).getDisplayOrder());
+    }
+
+    @Test
+    void deactivatedFacilityCannotBeIncludedInOrder() throws Exception {
+        Long deactivated = createFacility(em.find(Company.class, companyId), "ORDER-DEACTIVATED");
+        Facility facility = em.find(Facility.class, deactivated);
+        facility.setIsDeactivated(true);
+        em.flush();
+        em.clear();
+
+        MvcResult refused = mockMvc.perform(put("/api/chain/facility/order/company/" + companyId)
+                        .cookie(ownerSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"facilityIds\":[" + deactivated + "]}"))
+                .andReturn();
+
+        assertEquals(400, refused.getResponse().getStatus(), refused.getResponse().getContentAsString());
+        em.clear();
+        assertNull(em.find(Facility.class, deactivated).getDisplayOrder());
+    }
+
+    private Long createFacility(Company company, String name) {
+        Address address = new Address();
+        address.setCountry(em.find(Country.class, countryId));
+        address.setAddress(name + " address");
+        FacilityLocation location = new FacilityLocation();
+        location.setAddress(address);
+        em.persist(location);
+
+        Facility facility = new Facility();
+        facility.setName(name);
+        facility.setCompany(company);
+        facility.setFacilityLocation(location);
+        facility.setFacilityType(em.find(FacilityType.class, facilityTypeId));
+        facility.setIsCollectionFacility(true);
+        facility.setIsPublic(false);
+        facility.setIsDeactivated(false);
+        em.persist(facility);
+
+        FacilityTranslation translation = new FacilityTranslation();
+        translation.setFacility(facility);
+        translation.setLanguage(Language.EN);
+        translation.setName(name);
+        em.persist(translation);
+        facility.getFacilityTranslations().add(translation);
+        em.flush();
+        return facility.getId();
+    }
+
     private String facilityBody(Long id, String name) {
         return facilityBody(id, name, true);
     }
@@ -640,10 +794,14 @@ class FacilityApiAuthTest extends AbstractMySqlIntegrationTest {
     }
 
     private void enroll(User user, Company company) {
+        enroll(user, company, CompanyUserRole.COMPANY_ADMIN);
+    }
+
+    private void enroll(User user, Company company, CompanyUserRole role) {
         CompanyUser enrollment = new CompanyUser();
         enrollment.setUser(user);
         enrollment.setCompany(company);
-        enrollment.setRole(CompanyUserRole.COMPANY_ADMIN);
+        enrollment.setRole(role);
         em.persist(enrollment);
         company.getUsers().add(enrollment);
     }

@@ -1629,6 +1629,11 @@
             "description" : "Enable form control 'May involve collectors'",
             "type" : "boolean"
           },
+          "displayOrder" : {
+            "description" : "Company-configured display order; null means the default category/name order",
+            "format" : "int32",
+            "type" : "integer"
+          },
           "displayOrganic" : {
             "description" : "Enable form control 'Organic'",
             "type" : "boolean"
@@ -1738,6 +1743,21 @@
             "type" : "boolean"
           }
         },
+        "type" : "object"
+      },
+      "ApiFacilityOrderRequest" : {
+        "properties" : {
+          "facilityIds" : {
+            "description" : "Facility IDs in display order; an empty list clears the configuration",
+            "items" : {
+              "description" : "Facility IDs in display order; an empty list clears the configuration",
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "facilityIds" ],
         "type" : "object"
       },
       "ApiFacilityTranslation" : {
@@ -6560,6 +6580,37 @@
         "required" : [ "status" ],
         "type" : "object"
       },
+      "ApiResponseListApiFacility" : {
+        "description" : "Generic API response. See documentation for data type for specific type details.",
+        "properties" : {
+          "data" : {
+            "description" : "Response body for successful responses.",
+            "items" : {
+              "$ref" : "#/components/schemas/ApiFacility"
+            },
+            "type" : "array"
+          },
+          "errorDetails" : {
+            "description" : "Optional details for unexpected error responses.",
+            "type" : "string"
+          },
+          "errorMessage" : {
+            "description" : "Simple message to explain client developers the reason for error.",
+            "type" : "string"
+          },
+          "status" : {
+            "description" : "Response status. OK for successful reponses.",
+            "enum" : [ "OK", "ERROR", "REQUEST_BODY_ERROR", "VALIDATION_ERROR", "PRODUCT_ASSOCIATION_REQUIRED", "CONFLICT", "TOO_MANY_REQUESTS", "UNAUTHORIZED", "AUTH_ERROR", "UPSTREAM_HTTP_ERROR", "INVALID_REQUEST", "INVALID_OR_EXPIRED_STORAGE_KEY", "NOT_IMPLEMENTED", "NOT_FOUND" ],
+            "example" : "OK",
+            "type" : "string"
+          },
+          "validationErrorDetails" : {
+            "$ref" : "#/components/schemas/ApiValidationErrorDetails"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
+      },
       "ApiResponseListApiLocation" : {
         "description" : "Generic API response. See documentation for data type for specific type details.",
         "properties" : {
@@ -8848,6 +8899,54 @@
           }
         },
         "summary" : "Get a list of public (selling) facilities that the provided company can see",
+        "tags" : [ "facility-controller" ]
+      }
+    },
+    "/api/chain/facility/order/company/{companyId}" : {
+      "put" : {
+        "operationId" : "reorderFacilities",
+        "parameters" : [ {
+          "description" : "Company ID",
+          "in" : "path",
+          "name" : "companyId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "header",
+          "name" : "language",
+          "required" : false,
+          "schema" : {
+            "default" : "EN",
+            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApiFacilityOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListApiFacility"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Update the display order of the company's active facilities",
         "tags" : [ "facility-controller" ]
       }
     },

@@ -11,7 +11,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 @Entity
-@Table
+@Table(indexes = @Index(name = "IDX_FACILITY_COMPANY_DISPLAY_ORDER",
+		columnList = "company_id, display_order"))
 @NamedQueries({
 	@NamedQuery(name = "Facility.listCollectingFacilitiesByCompany",
 				query = "SELECT f FROM Facility f INNER JOIN FETCH f.facilityTranslations t INNER JOIN f.company c WHERE c.id = :companyId AND f.isCollectionFacility = true AND t.language = :language AND (f.isDeactivated IS NULL OR f.isDeactivated = false)"),
@@ -27,6 +28,13 @@ public class Facility extends TimestampEntity {
 
 	@Column
 	private String name;
+
+	/**
+	 * Company-configured position in the Processing screen. Null means "use the default
+	 * category/name order", which also covers facilities created after the last reorder.
+	 */
+	@Column(name = "display_order")
+	private Integer displayOrder;
 
 	@Column
 	private Boolean isCollectionFacility;
@@ -89,6 +97,14 @@ public class Facility extends TimestampEntity {
 
 	public void setName(String name) {
 		this.name = name;
+	}
+
+	public Integer getDisplayOrder() {
+		return displayOrder;
+	}
+
+	public void setDisplayOrder(Integer displayOrder) {
+		this.displayOrder = displayOrder;
 	}
 
 	public Boolean getIsCollectionFacility() {
