@@ -1,6 +1,7 @@
 package com.abelium.inatrace.db.entities;
 
 import com.abelium.inatrace.support.AbstractMySqlIntegrationTest;
+import com.abelium.inatrace.support.TestVendor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,6 +14,7 @@ import java.sql.SQLException;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -21,6 +23,8 @@ class FarmerImportDecisionMigrationTest extends AbstractMySqlIntegrationTest {
 
     @Test
     void migrationCreatesAnIdempotentTableAndEnforcesUniqueDecisions() throws Exception {
+        assumeTrue(TestVendor.isMySql(),
+                "This test runs the MySQL migration script; on PostgreSQL the table is created by Hibernate (#222).");
         String sql = new String(new ClassPathResource("db/migrations/mysql/V2026_11_06_12_00__Create_Farmer_Import_Decision.sql")
                 .getInputStream().readAllBytes(), StandardCharsets.UTF_8)
                 .replace("FarmerImportDecision", "FarmerImportDecisionMigrationTest")

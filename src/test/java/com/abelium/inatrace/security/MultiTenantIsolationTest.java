@@ -37,6 +37,7 @@ import org.apache.commons.csv.CSVRecord;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -165,9 +166,14 @@ class MultiTenantIsolationTest extends AbstractMySqlIntegrationTest {
     void ownCompanyDeliveriesCsvIsExportable() throws Exception {
         em.flush();
         em.clear();
-        assertEquals(DELIVERY_DATE.toString(), em.createNativeQuery(
-                        "select cast(productionDate as char) from StockOrder where company_id = :company")
-                .setParameter("company", acmeId).getSingleResult(), "Raw database date");
+        Object rawDate = em.createNativeQuery(
+                        "select productionDate from StockOrder where company_id = :company")
+                .setParameter("company", acmeId).getSingleResult();
+        assertNotNull(rawDate, "Raw database date");
+        LocalDate storedDate = rawDate instanceof java.sql.Date sqlDate ? sqlDate.toLocalDate()
+                : rawDate instanceof LocalDate localDate ? localDate : null;
+        assertNotNull(storedDate, "Raw database date type: " + rawDate.getClass());
+        assertEquals(DELIVERY_DATE, storedDate, "Raw database date");
         assertEquals(DELIVERY_DATE, em.createQuery(
                         "select s.productionDate from StockOrder s where s.company.id = :company", LocalDate.class)
                 .setParameter("company", acmeId).getSingleResult(), "JPA date projection");

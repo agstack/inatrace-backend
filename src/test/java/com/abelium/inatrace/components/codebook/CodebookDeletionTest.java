@@ -43,6 +43,7 @@ import com.abelium.inatrace.types.UserStatus;
 
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,7 +59,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -86,6 +89,7 @@ class CodebookDeletionTest extends AbstractMySqlIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private EntityManager em;
     @Autowired private TokenService tokenService;
+    @Autowired private DataSource dataSource;
 
     @Value("${INATrace.auth.accessTokenCookieName}")
     private String accessCookieName;
@@ -145,25 +149,48 @@ class CodebookDeletionTest extends AbstractMySqlIntegrationTest {
      * later fails here until the delete checks it (and then the case above needs a fixture for it).
      */
     @Test
-    void everyForeignKeyToACodebookIsCovered() {
-        @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("""
-                        SELECT table_name, column_name, referenced_table_name
-                        FROM information_schema.key_column_usage
-                        WHERE table_schema = DATABASE()
-                          AND referenced_table_name IN ('FacilityType', 'MeasureUnitType', 'ProcessingEvidenceType',
-                                                        'ProcessingEvidenceField', 'SemiProduct', 'ProductType')
-                          AND table_name NOT LIKE '%Translation'""")
-                .getResultList();
-        Set<String> inSchema = rows.stream()
-                .map(row -> row[0] + "." + row[1] + " -> " + row[2])
-                .collect(Collectors.toCollection(TreeSet::new));
+    void everyForeignKeyToACodebookIsCovered() throws SQLException {
+        Set<String> inSchema = foreignKeysToCodebooks();
         // An entity attribute "Entity.attribute" is the column "Entity.attribute_id".
         Set<String> checked = IN_USE_REFERENCES.entrySet().stream()
                 .flatMap(e -> e.getValue().stream().map(reference -> reference + "_id -> " + e.getKey()))
+                .map(reference -> reference.toLowerCase(Locale.ROOT))
                 .collect(Collectors.toCollection(TreeSet::new));
 
         assertEquals(inSchema, checked, "the references the deletes check should be the foreign keys to the codebooks");
+    }
+
+    /**
+     * Foreign keys to the codebook tables, read through JDBC metadata so the check runs on every
+     * supported database. Names are compared in lower case because PostgreSQL folds unquoted
+     * identifiers while MySQL keeps the case Hibernate used.
+     */
+    private Set<String> foreignKeysToCodebooks() throws SQLException {
+        Set<String> codebooks = IN_USE_REFERENCES.keySet().stream()
+                .map(name -> name.toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+        Set<String> foreignKeys = new TreeSet<>();
+        try (var connection = dataSource.getConnection()) {
+            var metaData = connection.getMetaData();
+            String catalog = connection.getCatalog();
+            String schema = connection.getSchema();
+            try (var tables = metaData.getTables(catalog, schema, "%", new String[]{"TABLE"})) {
+                while (tables.next()) {
+                    String table = tables.getString("TABLE_NAME");
+                    try (var importedKeys = metaData.getImportedKeys(catalog, schema, table)) {
+                        while (importedKeys.next()) {
+                            String referenced = importedKeys.getString("PKTABLE_NAME");
+                            if (!codebooks.contains(referenced.toLowerCase(Locale.ROOT))) continue;
+                            String referencing = importedKeys.getString("FKTABLE_NAME");
+                            if (referencing.toLowerCase(Locale.ROOT).endsWith("translation")) continue;
+                            foreignKeys.add((referencing + "." + importedKeys.getString("FKCOLUMN_NAME")
+                                    + " -> " + referenced).toLowerCase(Locale.ROOT));
+                        }
+                    }
+                }
+            }
+        }
+        return foreignKeys;
     }
 
     @Test
