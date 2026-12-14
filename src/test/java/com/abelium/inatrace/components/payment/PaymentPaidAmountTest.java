@@ -24,7 +24,7 @@ class PaymentPaidAmountTest {
 		stockOrder.setCost(new BigDecimal("1000.00"));
 		stockOrder.setBalance(new BigDecimal("250.00"));
 
-		ReflectionTestUtils.invokeMethod(new PaymentService(null, null, null, null), "syncPaidAmount", stockOrder);
+		ReflectionTestUtils.invokeMethod(new PaymentService(null, null, null, null, null), "syncPaidAmount", stockOrder);
 
 		assertEquals(new BigDecimal("750.00"), stockOrder.getPaid());
 	}
@@ -36,7 +36,7 @@ class PaymentPaidAmountTest {
 		StockOrder stockOrder = new StockOrder();
 		stockOrder.setPaid(new BigDecimal("10.00"));
 
-		ReflectionTestUtils.invokeMethod(new PaymentService(null, null, null, null), "syncPaidAmount", stockOrder);
+		ReflectionTestUtils.invokeMethod(new PaymentService(null, null, null, null, null), "syncPaidAmount", stockOrder);
 
 		assertEquals(new BigDecimal("10.00"), stockOrder.getPaid());
 		assertNull(stockOrder.getBalance());

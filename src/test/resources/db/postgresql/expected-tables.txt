@@ -2,6 +2,9 @@
 # Update in the same PR when an intentional schema change adds or removes a table.
 User
 activityproof
+advanceadjustment
+advanceallocation
+advancepayment
 analyticsaggregate
 analyticsaggregateitem
 authenticationtoken

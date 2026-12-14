@@ -5,6 +5,7 @@ import com.abelium.inatrace.api.ApiPaginatedList;
 import com.abelium.inatrace.api.ApiPaginatedRequest;
 import com.abelium.inatrace.api.ApiStatus;
 import com.abelium.inatrace.api.errors.ApiException;
+import com.abelium.inatrace.components.advance.AdvanceAllocationService;
 import com.abelium.inatrace.components.common.BaseService;
 import com.abelium.inatrace.components.common.api.ApiActivityProof;
 import com.abelium.inatrace.components.company.CompanyQueries;
@@ -27,6 +28,7 @@ import com.abelium.inatrace.tools.QueryTools;
 import com.abelium.inatrace.tools.TranslateTools;
 import com.abelium.inatrace.types.Language;
 import com.abelium.inatrace.tools.SearchTools;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
@@ -63,15 +65,19 @@ public class PaymentService extends BaseService {
 
 	private final MessageSource messageSource;
 
+	private final AdvanceAllocationService advanceAllocationService;
+
 	@Autowired
 	public PaymentService(UserService userService,
 	                      CompanyQueries companyQueries,
 	                      StockOrderService stockOrderService,
-	                      MessageSource messageSource) {
+	                      MessageSource messageSource,
+	                      AdvanceAllocationService advanceAllocationService) {
 		this.userService = userService;
 		this.companyQueries = companyQueries;
 		this.stockOrderService = stockOrderService;
 		this.messageSource = messageSource;
+		this.advanceAllocationService = advanceAllocationService;
 	}
 
 	public ApiPayment getPayment(Long id, CustomUserDetails user) throws ApiException {
@@ -384,11 +390,17 @@ public class PaymentService extends BaseService {
 
 		Payment entity = fetchEntityOrElse(apiPayment.getId(), Payment.class, new Payment());
 		User currentUser = userService.fetchUserById(user.getUserId());
+		List<AdvanceAllocationService.AllocationPlan> allocationPlans = List.of();
 
 		if (entity.getId() != null) {
 
 			// Check if the request user is enrolled in the owner company
 			PermissionsUtil.checkUserIfCompanyEnrolled(entity.getPayingCompany().getUsers().stream().toList(), user);
+
+			if (apiPayment.getAdvancePaymentId() != null || apiPayment.getAdvanceAmount() != null) {
+				throw new ApiException(ApiStatus.INVALID_REQUEST,
+						"Advance deduction can only be set when creating an offset payment");
+			}
 
 			// Do not allow update of fields other than the payment status
 			// Also it is not allowed to set back the value to UNCONFIRMED
@@ -413,7 +425,14 @@ public class PaymentService extends BaseService {
 				throw new ApiException(ApiStatus.VALIDATION_ERROR, "Stock order is required");
 			}
 
-			StockOrder stockOrder = fetchEntity(apiPayment.getStockOrder().getId(), StockOrder.class);
+			boolean hasAdvanceDeduction = apiPayment.getAdvancePaymentId() != null
+					|| (apiPayment.getAdvanceAmount() != null && apiPayment.getAdvanceAmount().signum() != 0);
+
+			// A deduction updates both the advance and the delivery balance. Lock the delivery
+			// for the duration of the transaction so two deductions cannot race on its version.
+			StockOrder stockOrder = hasAdvanceDeduction
+					? fetchEntityForUpdate(apiPayment.getStockOrder().getId(), StockOrder.class)
+					: fetchEntity(apiPayment.getStockOrder().getId(), StockOrder.class);
 
 			// Check that the request user is enrolled in the stock order owner company (the company that initiates the payment)
 			PermissionsUtil.checkUserIfCompanyEnrolled(stockOrder.getCompany().getUsers().stream().toList(), user);
@@ -430,6 +449,23 @@ public class PaymentService extends BaseService {
 			// Verify totalPaid (amount paid to the farmer) is not negative
 			if (apiPayment.getAmount().compareTo(BigDecimal.ZERO) < 0) {
 				throw new ApiException(ApiStatus.VALIDATION_ERROR, "Total amount paid cannot be negative");
+			}
+
+			if (hasAdvanceDeduction) {
+				if (isPartOfBulkPayment) {
+					throw new ApiException(ApiStatus.INVALID_REQUEST,
+							"Advance deduction is not available in bulk payments");
+				}
+				if (apiPayment.getPaymentType() != PaymentType.OFFSETTING) {
+					throw new ApiException(ApiStatus.VALIDATION_ERROR,
+							"Advance deduction is only available for OFFSETTING payments");
+				}
+				allocationPlans = advanceAllocationService.prepareAllocations(
+						stockOrder,
+						apiPayment.getAmount(),
+						apiPayment.getCurrency(),
+						apiPayment.getAdvancePaymentId(),
+						apiPayment.getAdvanceAmount());
 			}
 
 			// Check if recipient type is COMPANY that a recipient Company is provided
@@ -492,6 +528,9 @@ public class PaymentService extends BaseService {
 		
 		if (entity.getId() == null) {
 			em.persist(entity);
+			if (!allocationPlans.isEmpty()) {
+				advanceAllocationService.persistAllocations(allocationPlans, entity, entity.getStockOrder(), currentUser);
+			}
 		}
 
 		return new ApiBaseEntity(entity);
@@ -620,6 +659,8 @@ public class PaymentService extends BaseService {
 			stockOrder.setUpdatedBy(currentUser);
 		}
 
+		advanceAllocationService.reverseForPayment(payment, currentUser);
+
 		// Remove mapping on both sides, otherwise it does not delete
 		stockOrder.getPayments().removeIf(p -> p.getId().equals(payment.getId()));
 		em.remove(payment);
@@ -634,6 +675,17 @@ public class PaymentService extends BaseService {
 			return;
 		}
 		stockOrder.setPaid(stockOrder.getCost().subtract(stockOrder.getBalance()));
+	}
+
+	private <E> E fetchEntityForUpdate(Long id, Class<E> entityClass) throws ApiException {
+		if (id == null) {
+			throw new ApiException(ApiStatus.INVALID_REQUEST, "Invalid " + entityClass.getSimpleName() + " ID");
+		}
+		E entity = em.find(entityClass, id, LockModeType.PESSIMISTIC_WRITE);
+		if (entity == null) {
+			throw new ApiException(ApiStatus.INVALID_REQUEST, "Invalid " + entityClass.getSimpleName() + " ID");
+		}
+		return entity;
 	}
 
 	private <E> E fetchEntity(Long id, Class<E> entityClass) throws ApiException {

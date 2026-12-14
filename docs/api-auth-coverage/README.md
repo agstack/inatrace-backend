@@ -15,8 +15,9 @@ its controller has a test class.
 [`routes.tsv`](routes.tsv) records the effective HTTP method, `/api` path, and
 controller method for every application controller registered by Spring MVC.
 `ApiRouteInventoryTest` compares that file to `RequestMappingHandlerMapping`
-and `/v3/api-docs` on every test run. Both expose the same **197** operations
-in this commit. This catches additions, removals, and path changes before the
+and `/v3/api-docs` on every test run. Both expose the same operations in the
+current checkout. The historical campaign counted **197**; the 3.1.0 advance
+ledger adds six routes outside that scope. This catches additions, removals, and path changes before the
 coverage matrix becomes stale. The TSV is an inventory, **not a claim of
 authorization coverage**.
 
@@ -35,6 +36,11 @@ The 45 operations in the existing areas are inside `UserController` and
 `CompanyController`. `FarmerAndPlotApiTest` exercises routes on
 `CompanyController`; there is no separate farmer controller in this commit.
 The five sub-issues total 158 historical operations and 151 current ones.
+
+The 3.1.0 farmer advance ledger adds `AdvancePaymentController` and
+`AdvanceAllocationController` with nine operations outside those historical
+totals. Its authorization matrix is
+[40-farmer-advances.md](40-farmer-advances.md).
 
 ### Seven operations removed by `b7088c9`
 

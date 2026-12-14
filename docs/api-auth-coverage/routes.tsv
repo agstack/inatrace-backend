@@ -22,6 +22,10 @@ DELETE	/api/product/label/{id}	ProductController#deleteProductLabel
 DELETE	/api/product/label_batch/{id}	ProductController#deleteProductLabelBatch
 DELETE	/api/product/{id}	ProductController#deleteProduct
 DELETE	/api/product/{productId}/finalProduct/{finalProductId}	ProductController#deleteFinalProduct
+GET	/api/chain/advance-allocation/list/company/{id}	AdvanceAllocationController#listAdvanceAllocations
+GET	/api/chain/advance-payment/list/company/{id}	AdvancePaymentController#listAdvancePayments
+GET	/api/chain/advance-payment/{id}	AdvancePaymentController#getAdvancePayment
+GET	/api/chain/advance-payment/summary/company/{id}	AdvancePaymentController#getAdvanceSummary
 GET	/api/chain/beyco-order/company/{companyId}/fields	BeycoOrderController#getBeycoOrderFieldsForSelectedStockOrders
 GET	/api/chain/beyco-order/company/{companyId}/token	BeycoOrderController#getToken
 GET	/api/chain/beyco-order/company/{companyId}/token/refresh	BeycoOrderController#refreshToken
@@ -136,6 +140,10 @@ GET	/api/user/admin/profile/{id}	UserController#getProfileForAdmin
 GET	/api/user/list	UserController#listUsers
 GET	/api/user/profile	UserController#getProfileForUser
 GET	/api/user/regional-admin/list	UserController#regionalAdminListUsers
+POST	/api/chain/advance-payment/adjustment/{id}/confirm	AdvancePaymentController#confirmAdjustment
+POST	/api/chain/advance-allocation/{id}/confirm	AdvanceAllocationController#confirmAllocation
+POST	/api/chain/advance-payment/{id}/adjustment	AdvancePaymentController#createAdjustment
+POST	/api/chain/advance-payment/{id}/confirm	AdvancePaymentController#confirmAdvancePayment
 POST	/api/chain/beyco-order/company/{companyId}/order	BeycoOrderController#sendBeycoOrder
 POST	/api/chain/payment/bulk-payment	PaymentController#createBulkPayment
 POST	/api/chain/product-order	ProductOrderController#createProductOrder
@@ -173,6 +181,7 @@ POST	/api/user/refresh_authentication	UserController#refreshAuthentication
 POST	/api/user/register	UserController#createUser
 POST	/api/user/request_reset_password	UserController#requestResetPassword
 POST	/api/user/reset_password	UserController#resetPassword
+PUT	/api/chain/advance-payment	AdvancePaymentController#createOrUpdateAdvancePayment
 PUT	/api/chain/currency-type/{id}/disable	CurrencyTypeController#disableCurrency
 PUT	/api/chain/currency-type/{id}/enable	CurrencyTypeController#enableCurrency
 PUT	/api/chain/facility	FacilityController#createOrUpdateFacility

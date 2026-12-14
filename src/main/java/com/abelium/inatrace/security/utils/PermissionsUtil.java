@@ -11,6 +11,7 @@ import com.abelium.inatrace.types.CompanyUserRole;
 import com.abelium.inatrace.types.UserRole;
 import org.springframework.util.CollectionUtils;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -50,6 +51,21 @@ public final class PermissionsUtil {
 		CompanyUser companyUser = findCompanyUser(userToCheck.getUserId(), companyUsers);
 
 		if (!UserRole.SYSTEM_ADMIN.equals(userToCheck.getUserRole()) && !CompanyUserRole.COMPANY_ADMIN.equals(companyUser.getRole())) {
+			throw new ApiException(ApiStatus.UNAUTHORIZED, "User doesn't have required permission!");
+		}
+	}
+
+	/**
+	 * Checks if the requesting user is part of a particular company and has one of the
+	 * provided company roles. Used by workflows, such as the farmer advance ledger, that
+	 * separate recording from supervisor approval.
+	 */
+	public static void checkUserIfCompanyEnrolledAndHasRole(List<CompanyUser> companyUsers, CustomUserDetails userToCheck,
+			CompanyUserRole... allowedRoles) throws ApiException {
+
+		CompanyUser companyUser = findCompanyUser(userToCheck.getUserId(), companyUsers);
+
+		if (Arrays.stream(allowedRoles).noneMatch(role -> role == companyUser.getRole())) {
 			throw new ApiException(ApiStatus.UNAUTHORIZED, "User doesn't have required permission!");
 		}
 	}
