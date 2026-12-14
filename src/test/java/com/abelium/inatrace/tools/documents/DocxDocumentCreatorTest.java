@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Characterization tests for {@link DocxDocumentCreator}. The templates are
  * synthetic; deployment-provided templates are not exercised here. Known edge
- * cases that pin current behavior are tracked in #245, #246 and #248.
+ * cases that pin current behavior are tracked in #246 and #248.
  */
 class DocxDocumentCreatorTest {
 
@@ -289,7 +289,7 @@ class DocxDocumentCreatorTest {
     }
 
     @Test
-    void createsHyperlinkTextAndRelationship() throws Exception {
+    void createsAClickableHyperlinkInsideTheHyperlinkElement() throws Exception {
         byte[] template = template(doc -> bookmark(doc.createParagraph(), "link", 1));
         HyperlinkForm form = new HyperlinkForm(template);
 
@@ -297,13 +297,13 @@ class DocxDocumentCreatorTest {
 
         try (XWPFDocument doc = read(result)) {
             XWPFParagraph paragraph = doc.getParagraphs().get(0);
-            assertEquals("Open", paragraph.getText());
-            // Current behaviour: the text run is placed outside the empty w:hyperlink
-            // element, so it is not clickable; the relationship itself is present.
-            // Whether the generated run should be a real hyperlink is tracked in
-            // #226.
+            // #245: the run stays inside the w:hyperlink element, so the text is a
+            // real hyperlink; the relationship is still carried by the document part.
             var links = paragraph.getCTP().getHyperlinkList();
             assertEquals(1, links.size());
+            assertEquals(1, links.get(0).sizeOfRArray());
+            assertEquals("Open", links.get(0).getRArray(0).getTArray(0).getStringValue());
+            assertTrue(paragraph.getCTP().getRList().isEmpty());
             assertEquals("https://example.test/path",
                     doc.getHyperlinkByID(links.get(0).getId()).getURL());
         }

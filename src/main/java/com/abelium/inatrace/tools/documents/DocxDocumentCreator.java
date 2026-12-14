@@ -251,7 +251,16 @@ public class DocxDocumentCreator implements Closeable {
 				// insert replacement
 				removePlaceholder(p, bookmark);
 				Node nextNode = bookmark.getDomNode().getNextSibling();
-				p.getCTP().getDomNode().insertBefore(run.getCTR().getDomNode(), nextNode);
+				Node insertion = run.getCTR().getDomNode();
+				Node owner = insertion.getParentNode();
+				if (owner != null && "hyperlink".equals(owner.getLocalName())) {
+				    // A hyperlink part creates its run inside a w:hyperlink that is
+				    // appended to the end of the paragraph. Moving the run alone would
+				    // leave the element empty and the text unclickable (#245), so move
+				    // the element that owns it.
+				    insertion = owner;
+				}
+				p.getCTP().getDomNode().insertBefore(insertion, nextNode);
 			}
 		}
         

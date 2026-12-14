@@ -8,7 +8,8 @@ paragraphs, tables, headers and footers, and also supports hyperlink parts and
 HTML through `altChunk`.
 
 The findings are now separate issues: the HTML/`altChunk` hang was fixed in #230,
-the null and empty behaviour in #247, and #245, #246 and #248 remain open.
+the null and empty behaviour in #247, the hyperlink in #245, and #246 and #248
+remain open.
 
 The tests use synthetic templates. The deployment templates are not in the
 repository, so this investigation does not establish which of these paths
@@ -117,9 +118,10 @@ package relationship, but the text run is inserted outside the `w:hyperlink`
 element. The generated XML contains a plain run followed by an empty
 `<w:hyperlink r:id="..."/>`, so the link text is not clickable.
 
-**Intended contract:** the text run must be inside the hyperlink element and use
-the package relationship. If hyperlinks are not supported, the creator should
-not expose a partially working path.
+**Decision (#245): a hyperlink part is a real hyperlink.** The replacement moves
+the `w:hyperlink` element, which keeps the run inside it and the text clickable.
+Covered by
+`DocxDocumentCreatorTest#createsAClickableHyperlinkInsideTheHyperlinkElement`.
 
 ### 3. Multi-line values keep only the last line
 
