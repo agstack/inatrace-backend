@@ -137,6 +137,172 @@
         },
         "type" : "object"
       },
+      "ApiAdvanceAdjustment" : {
+        "description" : "Adjustment history, populated on detail responses",
+        "properties" : {
+          "advancePaymentId" : {
+            "description" : "Advance being corrected",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "allocationId" : {
+            "description" : "Allocation being corrected, when applicable",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "amount" : {
+            "description" : "Signed adjustment amount",
+            "type" : "number"
+          },
+          "approvedAt" : {
+            "description" : "When the adjustment was approved",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "approvedBy" : {
+            "$ref" : "#/components/schemas/ApiUser"
+          },
+          "id" : {
+            "description" : "Entity id",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "reason" : {
+            "description" : "Short reason for the correction",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "recordedAt" : {
+            "description" : "When the adjustment was recorded",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "recordedBy" : {
+            "$ref" : "#/components/schemas/ApiUser"
+          },
+          "status" : {
+            "description" : "Adjustment status",
+            "enum" : [ "RECORDED", "CONFIRMED", "REVERSED" ],
+            "type" : "string"
+          },
+          "type" : {
+            "description" : "Adjustment type",
+            "enum" : [ "ADVANCE_REVERSAL", "ALLOCATION_REVERSAL", "CORRECTION" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApiAdvancePayment" : {
+        "properties" : {
+          "adjustedAmount" : {
+            "description" : "Signed sum of advance corrections",
+            "type" : "number"
+          },
+          "adjustments" : {
+            "description" : "Adjustment history, populated on detail responses",
+            "items" : {
+              "$ref" : "#/components/schemas/ApiAdvanceAdjustment"
+            },
+            "type" : "array"
+          },
+          "advanceDate" : {
+            "description" : "Real date of the advance, which can be earlier than the recording date",
+            "format" : "date",
+            "type" : "string"
+          },
+          "amount" : {
+            "description" : "Advance amount",
+            "exclusiveMinimum" : false,
+            "minimum" : 0.01,
+            "type" : "number"
+          },
+          "collectionPoint" : {
+            "$ref" : "#/components/schemas/ApiFacility"
+          },
+          "confirmedAt" : {
+            "description" : "When the advance was confirmed",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "confirmedBy" : {
+            "$ref" : "#/components/schemas/ApiUser"
+          },
+          "confirmedByCompany" : {
+            "$ref" : "#/components/schemas/ApiCompanyBase"
+          },
+          "currency" : {
+            "description" : "Advance currency",
+            "maxLength" : 8,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "deductedAmount" : {
+            "description" : "Amount already deducted from deliveries",
+            "type" : "number"
+          },
+          "farmer" : {
+            "$ref" : "#/components/schemas/ApiUserCustomer"
+          },
+          "id" : {
+            "description" : "Entity id",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "openAmount" : {
+            "description" : "Amount still open on the advance",
+            "type" : "number"
+          },
+          "payingCompany" : {
+            "$ref" : "#/components/schemas/ApiCompanyBase"
+          },
+          "paymentMethod" : {
+            "description" : "How the advance was paid",
+            "enum" : [ "CASH", "CASH_VIA_COLLECTOR", "BANK_TRANSFER", "CHEQUE" ],
+            "type" : "string"
+          },
+          "receiptDocument" : {
+            "$ref" : "#/components/schemas/ApiDocument"
+          },
+          "receiptNumber" : {
+            "description" : "Receipt number",
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "receiptUploadedAt" : {
+            "description" : "When the receipt document was attached",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "recordedAt" : {
+            "description" : "When the advance was recorded",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "recordedBy" : {
+            "$ref" : "#/components/schemas/ApiUser"
+          },
+          "season" : {
+            "description" : "Season code, for example 2026/2027",
+            "maxLength" : 32,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "status" : {
+            "description" : "Advance status",
+            "enum" : [ "RECORDED", "CONFIRMED", "REVERSED" ],
+            "type" : "string"
+          },
+          "updatedTimestamp" : {
+            "description" : "Last updated timestamp",
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ApiBankInformation" : {
         "description" : "Bank information",
         "properties" : {
@@ -2285,6 +2451,34 @@
         "required" : [ "code", "label" ],
         "type" : "object"
       },
+      "ApiPaginatedListApiAdvancePayment" : {
+        "description" : "Response body for successful responses.",
+        "properties" : {
+          "count" : {
+            "description" : "Count of all items satisfying 'paginatable' request.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "items" : {
+            "description" : "Response items.",
+            "items" : {
+              "$ref" : "#/components/schemas/ApiAdvancePayment"
+            },
+            "type" : "array"
+          },
+          "limit" : {
+            "description" : "Limit got from request",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "offset" : {
+            "description" : "Offset got from request",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "ApiPaginatedListApiBulkPayment" : {
         "description" : "Response body for successful responses.",
         "properties" : {
@@ -2983,6 +3177,32 @@
             "type" : "integer"
           }
         },
+        "type" : "object"
+      },
+      "ApiPaginatedResponseApiAdvancePayment" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ApiPaginatedListApiAdvancePayment"
+          },
+          "errorDetails" : {
+            "description" : "Optional details for unexpected error responses.",
+            "type" : "string"
+          },
+          "errorMessage" : {
+            "description" : "Simple message to explain client developers the reason for error.",
+            "type" : "string"
+          },
+          "status" : {
+            "description" : "Response status. OK for successful reponses.",
+            "enum" : [ "OK", "ERROR", "REQUEST_BODY_ERROR", "VALIDATION_ERROR", "PRODUCT_ASSOCIATION_REQUIRED", "CONFLICT", "TOO_MANY_REQUESTS", "UNAUTHORIZED", "AUTH_ERROR", "UPSTREAM_HTTP_ERROR", "INVALID_REQUEST", "INVALID_OR_EXPIRED_STORAGE_KEY", "NOT_IMPLEMENTED", "NOT_FOUND" ],
+            "example" : "OK",
+            "type" : "string"
+          },
+          "validationErrorDetails" : {
+            "$ref" : "#/components/schemas/ApiValidationErrorDetails"
+          }
+        },
+        "required" : [ "status" ],
         "type" : "object"
       },
       "ApiPaginatedResponseApiBulkPayment" : {
@@ -5421,6 +5641,60 @@
         "required" : [ "password", "token" ],
         "type" : "object"
       },
+      "ApiResponseApiAdvanceAdjustment" : {
+        "description" : "Generic API response. See documentation for data type for specific type details.",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ApiAdvanceAdjustment"
+          },
+          "errorDetails" : {
+            "description" : "Optional details for unexpected error responses.",
+            "type" : "string"
+          },
+          "errorMessage" : {
+            "description" : "Simple message to explain client developers the reason for error.",
+            "type" : "string"
+          },
+          "status" : {
+            "description" : "Response status. OK for successful reponses.",
+            "enum" : [ "OK", "ERROR", "REQUEST_BODY_ERROR", "VALIDATION_ERROR", "PRODUCT_ASSOCIATION_REQUIRED", "CONFLICT", "TOO_MANY_REQUESTS", "UNAUTHORIZED", "AUTH_ERROR", "UPSTREAM_HTTP_ERROR", "INVALID_REQUEST", "INVALID_OR_EXPIRED_STORAGE_KEY", "NOT_IMPLEMENTED", "NOT_FOUND" ],
+            "example" : "OK",
+            "type" : "string"
+          },
+          "validationErrorDetails" : {
+            "$ref" : "#/components/schemas/ApiValidationErrorDetails"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
+      },
+      "ApiResponseApiAdvancePayment" : {
+        "description" : "Generic API response. See documentation for data type for specific type details.",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ApiAdvancePayment"
+          },
+          "errorDetails" : {
+            "description" : "Optional details for unexpected error responses.",
+            "type" : "string"
+          },
+          "errorMessage" : {
+            "description" : "Simple message to explain client developers the reason for error.",
+            "type" : "string"
+          },
+          "status" : {
+            "description" : "Response status. OK for successful reponses.",
+            "enum" : [ "OK", "ERROR", "REQUEST_BODY_ERROR", "VALIDATION_ERROR", "PRODUCT_ASSOCIATION_REQUIRED", "CONFLICT", "TOO_MANY_REQUESTS", "UNAUTHORIZED", "AUTH_ERROR", "UPSTREAM_HTTP_ERROR", "INVALID_REQUEST", "INVALID_OR_EXPIRED_STORAGE_KEY", "NOT_IMPLEMENTED", "NOT_FOUND" ],
+            "example" : "OK",
+            "type" : "string"
+          },
+          "validationErrorDetails" : {
+            "$ref" : "#/components/schemas/ApiValidationErrorDetails"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
+      },
       "ApiResponseApiBaseEntity" : {
         "description" : "Generic API response. See documentation for data type for specific type details.",
         "properties" : {
@@ -7846,6 +8120,271 @@
   },
   "openapi" : "3.0.1",
   "paths" : {
+    "/api/chain/advance-payment" : {
+      "put" : {
+        "operationId" : "createOrUpdateAdvancePayment",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApiAdvancePayment"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseApiAdvancePayment"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Create or update a farmer advance. Only a recorded advance without allocations can be edited.",
+        "tags" : [ "advance-payment-controller" ]
+      }
+    },
+    "/api/chain/advance-payment/adjustment/{id}/confirm" : {
+      "post" : {
+        "operationId" : "confirmAdjustment",
+        "parameters" : [ {
+          "description" : "Adjustment ID",
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseApiAdvanceAdjustment"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Approve a recorded correction or reversal.",
+        "tags" : [ "advance-payment-controller" ]
+      }
+    },
+    "/api/chain/advance-payment/list/company/{id}" : {
+      "get" : {
+        "operationId" : "listAdvancePayments",
+        "parameters" : [ {
+          "description" : "Only count, only fetch, or return both values (if null)",
+          "in" : "query",
+          "name" : "requestType",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "COUNT", "FETCH" ],
+            "type" : "string"
+          }
+        }, {
+          "description" : "Number of records to return. Min: 1, default: 100",
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        }, {
+          "description" : "Number of records to skip before returning. Default: 0, min: 0",
+          "in" : "query",
+          "name" : "offset",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "description" : "Column name to be sorted by, varies for each endpoint, default is id",
+          "in" : "query",
+          "name" : "sortBy",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Direction of sorting (ASC or DESC). Default DESC.",
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "ASC", "DESC" ],
+            "type" : "string"
+          }
+        }, {
+          "description" : "Company ID",
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "description" : "Season filter",
+          "in" : "query",
+          "name" : "season",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Farmer ID filter",
+          "in" : "query",
+          "name" : "farmerId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "description" : "Collection point ID filter",
+          "in" : "query",
+          "name" : "collectionPointId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "description" : "Advance status filter",
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "RECORDED", "CONFIRMED", "REVERSED" ],
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiPaginatedResponseApiAdvancePayment"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List farmer advances for a company.",
+        "tags" : [ "advance-payment-controller" ]
+      }
+    },
+    "/api/chain/advance-payment/{id}" : {
+      "get" : {
+        "operationId" : "getAdvancePayment",
+        "parameters" : [ {
+          "description" : "Advance payment ID",
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseApiAdvancePayment"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get a farmer advance with its adjustment history and open balance.",
+        "tags" : [ "advance-payment-controller" ]
+      }
+    },
+    "/api/chain/advance-payment/{id}/adjustment" : {
+      "post" : {
+        "operationId" : "createAdjustment",
+        "parameters" : [ {
+          "description" : "Advance payment ID",
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApiAdvanceAdjustment"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseApiAdvanceAdjustment"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Record a correction or reversal. A supervisor still has to approve it.",
+        "tags" : [ "advance-payment-controller" ]
+      }
+    },
+    "/api/chain/advance-payment/{id}/confirm" : {
+      "post" : {
+        "operationId" : "confirmAdvancePayment",
+        "parameters" : [ {
+          "description" : "Advance payment ID",
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseApiAdvancePayment"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Confirm a recorded advance. The receipt document must be attached first.",
+        "tags" : [ "advance-payment-controller" ]
+      }
+    },
     "/api/chain/beyco-order/company/{companyId}/fields" : {
       "get" : {
         "operationId" : "getBeycoOrderFieldsForSelectedStockOrders",

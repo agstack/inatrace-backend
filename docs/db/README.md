@@ -24,6 +24,12 @@ on the tested PostgreSQL clean-install path Hibernate creates the table before
 Flyway, so no PostgreSQL or common migration is proposed for that scenario;
 upgrade requirements remain to be defined and tested.
 
+New tables that must exist on both engines use a custom JPA migration under
+`src/main/java/com/abelium/inatrace/db/migrations`; the 3.1.0 advance ledger
+(`V2026_12_08_12_00__Create_Advance_Ledger`) is created that way. Hibernate still
+creates the tables first on the supported bootstrap, so the migration is the
+reviewed safety net and records the change in `schema_version` on both engines.
+
 ## PostgreSQL fresh install
 
 `PostgreSqlFreshInstallTest` starts PostgreSQL 18 without the `unaccent`
