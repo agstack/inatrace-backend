@@ -32,7 +32,7 @@ bootstrap using `db/migrations/postgresql` and `db/migrations/common`, compares
 the reviewed inventory in `src/test/resources/db/postgresql/expected-tables.txt`,
 asserts selected indexes and reference data, and restarts with
 `ddl-auto=validate`. It is skipped unless `INATRACE_TEST_DB=postgresql`; CI runs
-it in a focused step with that variable.
+it as part of the PostgreSQL suite (`test-postgresql / Test`).
 
 A reviewed PostgreSQL schema snapshot is a follow-up; the reviewed schema
 baseline remains `schema-snapshot.json` for MySQL.
