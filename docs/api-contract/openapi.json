@@ -119,7 +119,7 @@
           },
           "language" : {
             "description" : "language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "name" : {
@@ -1297,7 +1297,7 @@
           },
           "language" : {
             "description" : "Language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "logo" : {
@@ -1375,7 +1375,7 @@
           },
           "language" : {
             "description" : "language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "name" : {
@@ -1444,7 +1444,7 @@
           },
           "language" : {
             "description" : "language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "name" : {
@@ -1745,7 +1745,7 @@
         "properties" : {
           "language" : {
             "description" : "Facility language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "name" : {
@@ -3870,7 +3870,7 @@
           },
           "language" : {
             "description" : "Processing action language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "maxOutputWeight" : {
@@ -4015,7 +4015,7 @@
           },
           "language" : {
             "description" : "Processing action language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "name" : {
@@ -4077,7 +4077,7 @@
           },
           "language" : {
             "description" : "Processing evidence field language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         },
@@ -4153,7 +4153,7 @@
           },
           "language" : {
             "description" : "Processing evidence type language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         },
@@ -4469,7 +4469,7 @@
           },
           "language" : {
             "description" : "Label language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "productId" : {
@@ -4589,7 +4589,7 @@
           },
           "language" : {
             "description" : "Label language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "productId" : {
@@ -4931,7 +4931,7 @@
           },
           "language" : {
             "description" : "Label language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "productId" : {
@@ -4982,7 +4982,7 @@
           },
           "language" : {
             "description" : "Label language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "numberOfBatches" : {
@@ -5143,7 +5143,7 @@
           },
           "language" : {
             "description" : "language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "pricingTransparency" : {
@@ -5217,7 +5217,7 @@
           },
           "language" : {
             "description" : "Product type language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "name" : {
@@ -6803,7 +6803,7 @@
           },
           "language" : {
             "description" : "Semi product language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "name" : {
@@ -7354,7 +7354,7 @@
           },
           "language" : {
             "description" : "language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "name" : {
@@ -7392,7 +7392,7 @@
           },
           "language" : {
             "description" : "language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "name" : {
@@ -7687,7 +7687,7 @@
           },
           "language" : {
             "description" : "language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "name" : {
@@ -7730,7 +7730,7 @@
         "properties" : {
           "language" : {
             "description" : "language",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           },
           "name" : {
@@ -8498,7 +8498,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -8600,7 +8600,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -8684,7 +8684,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -8758,7 +8758,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -8896,7 +8896,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -8992,7 +8992,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -9101,7 +9101,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -9377,7 +9377,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -9416,7 +9416,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -9906,7 +9906,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -10017,7 +10017,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10055,7 +10055,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10159,7 +10159,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10246,7 +10246,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10311,7 +10311,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10415,7 +10415,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10502,7 +10502,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10567,7 +10567,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10596,7 +10596,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10691,7 +10691,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10720,7 +10720,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10768,7 +10768,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10872,7 +10872,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -10959,7 +10959,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -11024,7 +11024,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -11062,7 +11062,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -11158,7 +11158,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -11346,7 +11346,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -11456,7 +11456,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -11566,7 +11566,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -11725,7 +11725,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -11869,7 +11869,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -11942,7 +11942,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -11980,7 +11980,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -12017,7 +12017,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -12056,7 +12056,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -12094,7 +12094,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -12132,7 +12132,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -12170,7 +12170,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -12366,7 +12366,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -12769,7 +12769,7 @@
           "name" : "language",
           "required" : false,
           "schema" : {
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -13206,7 +13206,7 @@
           "name" : "language",
           "required" : false,
           "schema" : {
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -13495,7 +13495,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -13543,7 +13543,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -13600,7 +13600,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -13655,7 +13655,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -13720,7 +13720,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -13778,7 +13778,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -13817,7 +13817,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -13864,7 +13864,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -13991,7 +13991,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -14059,7 +14059,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -14125,7 +14125,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -14283,7 +14283,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         }, {
@@ -14659,7 +14659,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -14717,7 +14717,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -14832,7 +14832,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -14949,7 +14949,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -16019,7 +16019,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],
@@ -16822,7 +16822,7 @@
           "required" : false,
           "schema" : {
             "default" : "EN",
-            "enum" : [ "EN", "DE", "RW", "ES" ],
+            "enum" : [ "EN", "DE", "RW", "ES", "NE" ],
             "type" : "string"
           }
         } ],

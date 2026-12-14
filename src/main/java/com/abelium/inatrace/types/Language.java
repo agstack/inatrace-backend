@@ -7,5 +7,6 @@ public enum Language {
 	EN,
 	DE,
 	RW,
-	ES
+	ES,
+	NE
 }

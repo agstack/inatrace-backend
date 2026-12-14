@@ -8,12 +8,14 @@ import com.abelium.inatrace.db.entities.auth.AuthenticationToken;
 import com.abelium.inatrace.db.entities.common.Document;
 import com.abelium.inatrace.db.entities.common.User;
 import com.abelium.inatrace.db.entities.company.Company;
+import com.abelium.inatrace.db.entities.company.CompanyTranslation;
 import com.abelium.inatrace.db.entities.company.CompanyUser;
 import com.abelium.inatrace.db.entities.facility.Facility;
 import com.abelium.inatrace.db.entities.facility.FacilityLocation;
 import com.abelium.inatrace.db.entities.processingorder.ProcessingOrder;
 import com.abelium.inatrace.db.entities.processingaction.ProcessingAction;
 import com.abelium.inatrace.db.entities.stockorder.StockOrder;
+import com.abelium.inatrace.types.Language;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import org.flywaydb.core.Flyway;
@@ -40,6 +42,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +74,13 @@ class DatabaseUpgradeTest {
             "2026.10.17.12.00", "com.abelium.inatrace.db.migrations.V2026_10_17_12_00__Add_Authentication_Token_Expiration_Index",
             "2026.10.21.12.00", "com.abelium.inatrace.db.migrations.V2026_10_21_12_00__Deduplicate_Document_Uploader_Foreign_Keys",
             "2026.11.20.12.00", "com.abelium.inatrace.db.migrations.V2026_11_20_12_00__Update_Country_Coordinates",
-            "2026.12.04.13.00", "com.abelium.inatrace.db.migrations.V2026_12_04_13_00__Add_Client_Request_Id");
+            "2026.12.04.13.00", "com.abelium.inatrace.db.migrations.V2026_12_04_13_00__Add_Client_Request_Id",
+            "2026.12.11.12.00", "com.abelium.inatrace.db.migrations.V2026_12_11_12_00__Add_Nepali_Language");
+    private static final String SOURCE_LANGUAGE_ENUM = "enum('DE','EN','ES','RW')";
+    private static final String TARGET_LANGUAGE_ENUM = "enum('DE','EN','ES','NE','RW')";
+    private static final List<String> LANGUAGE_TABLES = List.of("CompanyTranslation", "FacilityTranslation",
+            "ProcessingActionTranslation", "ProcessingEvidenceFieldTranslation", "ProcessingEvidenceTypeTranslation",
+            "ProductTypeTranslation", "SemiProductTranslation", "User", "User_AUD", "ProductLabel", "ProductSettings");
     private static final List<JoinColumn> LEGACY_ONE_TO_ONE_COLUMNS = List.of(
             new JoinColumn("UserCustomer", "userCustomerLocation_id"),
             new JoinColumn("Company", "logo_id"), new JoinColumn("Facility", "facilityLocation_id"),
@@ -137,6 +146,7 @@ class DatabaseUpgradeTest {
                 assertLegacyIndexesWereMigrated(update.getBean(DataSource.class));
                 assertCurrentJpaCanWriteSharedFacilityLocation(update.getBean(EntityManagerFactory.class));
                 assertCurrentJpaCanWriteStockAndProcessing(update.getBean(EntityManagerFactory.class));
+                assertCurrentJpaCanWriteNepali(update.getBean(EntityManagerFactory.class));
                 assertNoPendingMigrations(update);
                 assertFlywayValidationDetectsChangedHistoricalChecksum(update);
                 upgradedFixtureDataSha256 = fixtureDataSignature(update.getBean(DataSource.class));
@@ -331,6 +341,11 @@ class DatabaseUpgradeTest {
                     + "AND REFERENCED_TABLE_NAME='User' AND REFERENCED_COLUMN_NAME='id'"));
             assertEquals(1, scalar(connection, "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() "
                     + "AND TABLE_NAME='AuthenticationToken' AND INDEX_NAME='IDX_AUTH_TOKEN_EXPIRATION' AND COLUMN_NAME='expiration'"));
+            for (String table : LANGUAGE_TABLES) {
+                assertEquals(1, scalar(connection, "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() "
+                        + "AND TABLE_NAME='" + table + "' AND COLUMN_NAME='language' "
+                        + "AND COLUMN_TYPE='" + TARGET_LANGUAGE_ENUM.replace("'", "''") + "'"), table + ".language must allow NE");
+            }
         }
     }
 
@@ -441,11 +456,39 @@ class DatabaseUpgradeTest {
         }
     }
 
+    private void assertCurrentJpaCanWriteNepali(EntityManagerFactory entityManagerFactory) {
+        try (EntityManager entityManager = entityManagerFactory.createEntityManager()) {
+            entityManager.getTransaction().begin();
+            entityManager.find(User.class, 1001L).setLanguage(Language.NE);
+            CompanyTranslation translation = new CompanyTranslation(Language.NE);
+            translation.setCompany(entityManager.getReference(Company.class, 2001L));
+            translation.setName("upgrade-fixture-nepali-company");
+            entityManager.persist(translation);
+            entityManager.getTransaction().commit();
+        }
+        assertNepaliWritesPersisted(entityManagerFactory);
+    }
+
     private void assertCurrentWritesPersisted(EntityManagerFactory entityManagerFactory) {
         try (EntityManager entityManager = entityManagerFactory.createEntityManager()) {
             assertEquals("upgrade-fixture-current-stock-write", entityManager.find(StockOrder.class, 9002L).getComments());
             assertEquals("upgrade-fixture-current-processing-write",
                     entityManager.find(ProcessingAction.class, 7001L).getPublicTimelineLabel());
+        }
+        assertNepaliWritesPersisted(entityManagerFactory);
+    }
+
+    private void assertNepaliWritesPersisted(EntityManagerFactory entityManagerFactory) {
+        try (EntityManager entityManager = entityManagerFactory.createEntityManager()) {
+            assertEquals(Language.NE, entityManager.find(User.class, 1001L).getLanguage());
+            assertEquals(List.of("upgrade-fixture-nepali-company"), entityManager.createQuery(
+                            "SELECT t.name FROM CompanyTranslation t WHERE t.company.id = 2001 AND t.language = :language",
+                            String.class)
+                    .setParameter("language", Language.NE)
+                    .getResultList());
+            Number audited = (Number) entityManager.createNativeQuery(
+                    "SELECT COUNT(*) FROM User_AUD WHERE id = 1001 AND language = 'NE'").getSingleResult();
+            assertTrue(audited.longValue() > 0, "the user's audit history must record NE");
         }
     }
 
@@ -478,6 +521,10 @@ class DatabaseUpgradeTest {
             assertEquals(Set.of("FarmerImportDecision"), difference(target.tables(), source.tables()), "Unexpected added tables");
             assertTrue(difference(source.tables(), target.tables()).isEmpty(), "Target must not remove source tables");
             Set<String> addedColumns = difference(target.columns(), source.columns());
+            Map<String, String> widenedColumns = widenedLanguageColumns(source.columns());
+            assertTrue(addedColumns.containsAll(widenedColumns.values()), "Every language enum must allow NE and keep "
+                    + "its nullability, default and collation: " + addedColumns + "; see docs/stability/database-upgrade.md");
+            addedColumns.removeAll(widenedColumns.values());
             assertEquals(7, addedColumns.size(), "Unexpected added columns: " + addedColumns + "; see docs/stability/database-upgrade.md");
             for (String prefix : List.of("Document|uploadedBy_id|bigint|YES|<NULL>|", "FarmerImportDecision|id|bigint|NO|",
                     "FarmerImportDecision|companyId|bigint|NO|", "FarmerImportDecision|documentId|bigint|NO|",
@@ -486,13 +533,26 @@ class DatabaseUpgradeTest {
                     "UserCustomer|client_request_id|varchar(64)|YES|<NULL>|")) {
                 assertTrue(addedColumns.stream().anyMatch(column -> column.startsWith(prefix)), "Missing expected column: " + prefix);
             }
-            assertTrue(difference(source.columns(), target.columns()).isEmpty(), "Target must not remove source columns");
+            assertEquals(widenedColumns.keySet(), difference(source.columns(), target.columns()),
+                    "Target must not remove or change source columns other than the widened language enums");
             Set<String> removedIndexes = difference(source.indexes(), target.indexes());
             assertEquals(legacyUniqueIndexes(source.indexes()), removedIndexes, "Unexpected removed indexes; see docs/stability/database-upgrade.md");
             assertEquals(expectedAddedIndexes(), difference(target.indexes(), source.indexes()), "Unexpected added indexes; see docs/stability/database-upgrade.md");
             assertTrue(difference(source.foreignKeys(), target.foreignKeys()).isEmpty(), "Target must not remove source foreign keys");
             assertExpectedDocumentUploaderForeignKeys(difference(target.foreignKeys(), source.foreignKeys()));
         }
+    }
+
+    /** Maps each source language column to the same column with NE added and nothing else changed. */
+    private Map<String, String> widenedLanguageColumns(Set<String> sourceColumns) {
+        Map<String, String> widened = new LinkedHashMap<>();
+        for (String table : LANGUAGE_TABLES) {
+            String prefix = table + "|language|" + SOURCE_LANGUAGE_ENUM + "|";
+            List<String> columns = sourceColumns.stream().filter(column -> column.startsWith(prefix)).toList();
+            assertEquals(1, columns.size(), "Fixture must have the pre-NE language enum on " + table);
+            widened.put(columns.get(0), columns.get(0).replace(SOURCE_LANGUAGE_ENUM, TARGET_LANGUAGE_ENUM));
+        }
+        return widened;
     }
 
     private Set<String> legacyUniqueIndexes(Set<String> indexes) {
