@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Characterization tests for {@link DocxDocumentCreator}. The templates are
  * synthetic; deployment-provided templates are not exercised here. Known edge
- * cases that pin current behavior are tracked in #246 and #248.
+ * cases that pin current behavior are tracked in #248.
  */
 class DocxDocumentCreatorTest {
 
@@ -250,7 +250,7 @@ class DocxDocumentCreatorTest {
     }
 
     @Test
-    void keepsOnlyTheLastLineOfAMultiLineValueCurrentBehaviour() throws Exception {
+    void keepsBothLinesOfAMultiLineValueSeparatedByABreak() throws Exception {
         byte[] template = template(doc -> bookmark(doc.createParagraph(), "text", 1));
         SimpleForm form = new SimpleForm(template);
         form.text = "Ação\n segunda linha & <tag> \"quote\"";
@@ -258,11 +258,15 @@ class DocxDocumentCreatorTest {
         byte[] result = fill(form);
 
         try (XWPFDocument doc = read(result)) {
-            // Current behaviour: each line is inserted before the same bookmark end,
-            // so the next line removes the previous run and only the last line
-            // survives. See #226 for the investigation.
-            assertEquals(1, doc.getParagraphs().size());
-            assertEquals(" segunda linha & <tag> \"quote\"", doc.getParagraphs().get(0).getText());
+            XWPFParagraph paragraph = doc.getParagraphs().get(0);
+            // #246: both lines stay in the paragraph, separated by a line break, instead
+            // of the second insertion removing the first line.
+            var runs = paragraph.getCTP().getRList();
+            assertEquals(3, runs.size());
+            assertEquals("Ação", runs.get(0).getTArray(0).getStringValue());
+            assertEquals(1, runs.get(1).sizeOfBrArray());
+            assertEquals(" segunda linha & <tag> \"quote\"",
+                    runs.get(2).getTArray(0).getStringValue());
         }
     }
 
