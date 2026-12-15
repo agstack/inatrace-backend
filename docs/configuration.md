@@ -61,7 +61,18 @@ The Docker image contains no configuration: mount the file at
 
 ## Exchange rates API
 
-- `INAtrace.exchangerate.apiKey`: API key for exchange rate service. Create a free account at [https://exchangeratesapi.io](https://exchangeratesapi.io/) to get an API key.
+- `INAtrace.exchangerate.provider`: `frankfurter`, `legacy` or `auto`. `auto` keeps the legacy provider when its API key is configured and uses Frankfurter otherwise. Existing installations that do not set this property resolve to `auto`.
+- `INAtrace.exchangerate.frankfurter.baseURL`: Frankfurter v2 base URL (default `https://api.frankfurter.dev/v2`).
+- `INAtrace.exchangerate.frankfurter.requestTimeoutMs`: Frankfurter per-request timeout (default 30000).
+- `INAtrace.exchangerate.legacy.baseURL`: legacy exchangeratesapi.io/apilayer base URL (default `http://api.exchangeratesapi.io/v1`).
+- `INAtrace.exchangerate.legacy.apiKey`: optional API key for the legacy fallback. Leave blank to use Frankfurter only.
+- `INAtrace.exchangerate.legacy.requestTimeoutMs`: legacy per-request timeout (default 30000).
+- `INAtrace.exchangerate.fallback.enabled`: use the configured fallback when the primary fails or lacks a currency (default `true`).
+
+The old `INAtrace.exchangerate.apiKey`, `.baseURL` and `.requestTimeoutMs`
+properties remain valid as aliases for the legacy provider. Frankfurter does not
+need an API key or a paid plan. Set `INAtrace.exchangerate.provider=legacy` to
+keep the old provider as primary during a migration.
 
 ## Beyco integration
 INATrace supports integration with the Beyco platform. This allows users to create Beyco offers automatically from INATrace stock orders. For more info about Beyco, please go to: `https://beyco.nl`. This integration is optional. Integration properties are following:

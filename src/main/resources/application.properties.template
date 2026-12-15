@@ -145,9 +145,27 @@ INATrace.maxmindDB.path =
 # "Secret" token for logging request
 INATrace.requestLog.token =
 
-# Exchange rate API key
+# Exchange rate provider: frankfurter | legacy | auto.
+# auto keeps the legacy provider when its API key is configured; otherwise it
+# uses Frankfurter. Existing installations that keep their old properties file
+# (without this key) resolve to auto and stay on the legacy primary until they
+# opt in. New installations use the explicit frankfurter value below.
+INAtrace.exchangerate.provider = frankfurter
+
+# Frankfurter v2 (primary provider, no API key required).
+INAtrace.exchangerate.frankfurter.baseURL = https://api.frankfurter.dev/v2
+INAtrace.exchangerate.frankfurter.requestTimeoutMs = 30000
+
+# Legacy exchangeratesapi.io/apilayer. Used as fallback only when the API key
+# is set. The old apiKey/baseURL/requestTimeoutMs properties below remain
+# supported as aliases for this block.
+INAtrace.exchangerate.legacy.baseURL = http://api.exchangeratesapi.io/v1
+INAtrace.exchangerate.legacy.apiKey =
+INAtrace.exchangerate.legacy.requestTimeoutMs = 30000
+INAtrace.exchangerate.fallback.enabled = true
+
+# Legacy aliases, kept for backward compatibility.
 INAtrace.exchangerate.apiKey =
-# Optional: legacy provider URL and per-request deadline in milliseconds.
 INAtrace.exchangerate.baseURL = http://api.exchangeratesapi.io/v1
 INAtrace.exchangerate.requestTimeoutMs = 30000
 # Set false only in environments where automatic external refreshes are intentionally disabled.
