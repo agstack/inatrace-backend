@@ -54,7 +54,7 @@ PostgreSQL 18. Hibernate creates the schema, the common and PostgreSQL
 migrations run, the test compares a reviewed table inventory in
 `src/test/resources/db/postgresql/expected-tables.txt`, checks selected indexes
 and reference data, and restarts with `ddl-auto=validate`. It is skipped unless
-`INATRACE_TEST_DB=postgresql`; CI runs it in a focused step. A reviewed
+`INATRACE_TEST_DB=postgresql`; CI runs it in the PostgreSQL suite. A reviewed
 PostgreSQL schema snapshot is still a follow-up.
 
 In the tested fresh install, `FarmerImportDecision` (which has a MySQL-only

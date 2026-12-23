@@ -12,6 +12,10 @@ on:
         description: Version to build with (defaults to the pom default)
         type: string
         default: ''
+      database:
+        description: Database engine for the suite (mysql or postgresql)
+        type: string
+        default: mysql
 
 permissions:
   contents: read
@@ -25,7 +29,7 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,19 +45,22 @@ jobs:
         run: python3 -m unittest discover -s .github/scripts
 
       - name: Maven verify
-        # Integration tests start MySQL through Testcontainers on the runner's Docker.
+        # Integration tests start the selected database through Testcontainers on the runner's Docker.
         env:
           REVISION: ${{ inputs.revision }}
+          INATRACE_TEST_DB: ${{ inputs.database }}
         run: mvn -B --no-transfer-progress ${REVISION:+-Drevision="$REVISION"} verify
 
       - name: PostgreSQL fresh-install test
-        # The default suite runs MySQL; this focused step exercises the PostgreSQL bootstrap.
+        # The default call runs MySQL; this focused step keeps PostgreSQL bootstrap coverage
+        # without a second call. The PostgreSQL call covers it in the full suite.
+        if: inputs.database == 'mysql'
         env:
           INATRACE_TEST_DB: postgresql
         run: mvn -B --no-transfer-progress -Dtest=PostgreSqlFreshInstallTest test
 
       - name: Upload OpenAPI contract artifact
-        if: always()
+        if: always() && inputs.database == 'mysql'
         uses: actions/upload-artifact@v4
         with:
           name: api-contract-v1

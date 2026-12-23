@@ -44,8 +44,9 @@ The integration suite runs on MySQL by default. To run it on PostgreSQL:
 INATRACE_TEST_DB=postgresql mvn -q -DargLine=-Dapi.version=1.43 clean verify
 ```
 
-CI runs the focused `PostgreSqlFreshInstallTest` with `INATRACE_TEST_DB=postgresql`;
-the command above remains the full-suite check.
+CI runs the full suite twice, once per engine: `test` on MySQL and
+`test-postgresql` with `INATRACE_TEST_DB=postgresql`. The command above runs the
+full suite locally.
 
 ## Docker image
 
