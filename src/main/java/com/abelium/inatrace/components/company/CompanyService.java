@@ -1484,6 +1484,8 @@ public class CompanyService extends BaseService {
 					.filter(p -> p.getId() !=  null && p.getId().equals(apiPlot.getId())).findFirst()
 					.orElse(new Plot());
 
+			List<List<Double>> previousBoundary = boundaryOf(plot);
+
 			plot.getCoordinates().removeIf(coordinate -> apiPlot.getCoordinates().stream()
 					.noneMatch(apiCoordinate -> coordinate.getId().equals(apiCoordinate.getId())));
 
@@ -1511,6 +1513,10 @@ public class CompanyService extends BaseService {
 			plot.setUnit(apiPlot.getUnit());
 
 			if (plot.getId() != null) {
+				// A GeoID names a boundary: once the boundary changes, the stored one points to other land.
+				if (!previousBoundary.equals(boundaryOf(plot))) {
+					plot.setGeoId(null);
+				}
 				refreshGeoIDForUserCustomerPlot(userCustomer.getId(), plot.getId(), user, language);
 			} else {
 				plot.setGeoId(generatePlotGeoID(plot.getCoordinates()));
@@ -1887,6 +1893,22 @@ public class CompanyService extends BaseService {
 		}
 
 		return PlotMapper.toApiPlot(plot, language);
+	}
+
+	/**
+	 * The corners of a plot, to tell whether an edit changed its boundary. They are rounded like the
+	 * edited ones, so that saving an imported plot unchanged keeps its GeoID, and a repeated closing
+	 * corner is ignored.
+	 */
+	private static List<List<Double>> boundaryOf(Plot plot) {
+		List<List<Double>> corners = new ArrayList<>();
+		for (PlotCoordinate coordinate : plot.getCoordinates()) {
+			corners.add(Arrays.asList(roundCoordinate(coordinate.getLatitude()), roundCoordinate(coordinate.getLongitude())));
+		}
+		if (corners.size() > 1 && corners.get(0).equals(corners.get(corners.size() - 1))) {
+			corners.remove(corners.size() - 1);
+		}
+		return corners;
 	}
 
 	/**

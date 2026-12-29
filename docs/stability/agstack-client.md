@@ -16,7 +16,10 @@ when it needs a login and a boundary call. A timeout does not prove that the
 provider did not process a boundary POST; the client does not replay it.
 
 Plot creation and refresh currently continue without a GeoID on an integration
-failure; a later refresh can populate a missing GeoID. A boundary 401 invalidates
+failure; a later refresh can populate a missing GeoID. Editing a farmer keeps a
+plot's GeoID while its boundary stays the same and requests a new one when the
+boundary changes, so on a failure the plot is left without a GeoID rather than
+with that of its previous boundary. A boundary 401 invalidates
 the rejected cached token, so a subsequent request performs a new login. The
 failed boundary POST is never replayed automatically. Provider error messages
 are not logged by the plot flow.
