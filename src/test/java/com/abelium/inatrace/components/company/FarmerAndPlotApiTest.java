@@ -5,6 +5,7 @@ import com.abelium.inatrace.support.DeliveryExportSqlObserver;
 import com.abelium.inatrace.components.common.TokenService;
 import com.abelium.inatrace.components.agstack.AgStackClientService;
 import com.abelium.inatrace.components.agstack.AgStackClientTokenManager;
+import com.abelium.inatrace.components.agstack.api.ApiRegisterFieldBoundaryResponse;
 import com.sun.net.httpserver.HttpServer;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -32,6 +33,7 @@ import com.abelium.inatrace.types.UserCustomerType;
 import com.abelium.inatrace.types.UserRole;
 import com.abelium.inatrace.types.UserStatus;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.mapbox.geojson.Feature;
 import com.mapbox.geojson.FeatureCollection;
@@ -73,6 +75,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -640,6 +648,57 @@ class FarmerAndPlotApiTest extends AbstractMySqlIntegrationTest {
 		em.clear();
 		assertEquals(PLOT_GEO_ID, em.find(Plot.class, acmePlotId).getGeoId(),
 				"a refused refresh must not change the stored GeoID");
+	}
+
+	@Test
+	@DisplayName("A plot keeps its GeoID while its boundary is the same, and gets a new one when it changes")
+	void geoIdFollowsThePlotBoundary() throws Exception {
+		ApiRegisterFieldBoundaryResponse registered = new ApiRegisterFieldBoundaryResponse();
+		registered.setGeoID("geo-of-the-new-boundary");
+		when(agStackClientService.registerFieldBoundaryResponse(anyList())).thenReturn(registered);
+
+		// The stored corners, sent without ids and with the ring closed: the boundary is the same.
+		String same = "-1.943872,30.061728;-1.942872,30.061728;-1.942872,30.062728;-1.943872,30.062728;-1.943872,30.061728";
+		assertEquals(PLOT_GEO_ID, geoIdAfterEditingBoundary(same));
+		verify(agStackClientService, never()).registerFieldBoundaryResponse(anyList());
+
+		// One corner moved: the stored GeoID names a different piece of land.
+		String moved = same.replace("-1.942872,30.062728", "-1.941872,30.063728");
+		assertEquals("geo-of-the-new-boundary", geoIdAfterEditingBoundary(moved));
+
+		// Without the registry the plot is left without a GeoID, and the next save asks again.
+		doThrow(new RuntimeException("registry down")).when(agStackClientService).registerFieldBoundaryResponse(anyList());
+		assertNull(geoIdAfterEditingBoundary(same));
+		doReturn(registered).when(agStackClientService).registerFieldBoundaryResponse(anyList());
+		assertEquals("geo-of-the-new-boundary", geoIdAfterEditingBoundary(same));
+	}
+
+	/**
+	 * Edits Acme's farmer the way the UIs do, sending the record as returned with other corners for its
+	 * plot ("lat,lng;..."), and returns the GeoID the plot is left with.
+	 */
+	private String geoIdAfterEditingBoundary(String corners) throws Exception {
+		MvcResult read = mockMvc.perform(get("/api/company/userCustomers/" + acmeFarmerId).cookie(aliceSession)).andReturn();
+		assertEquals(200, read.getResponse().getStatus(), body(read));
+		ObjectNode farmer = (ObjectNode) new ObjectMapper().readTree(body(read)).path("data");
+		ArrayNode coordinates = ((ObjectNode) farmer.withArray("plots").get(0)).putArray("coordinates");
+		for (String corner : corners.split(";")) {
+			String[] latLng = corner.split(",");
+			coordinates.addObject()
+					.put("latitude", Double.parseDouble(latLng[0]))
+					.put("longitude", Double.parseDouble(latLng[1]));
+		}
+
+		MvcResult edited = mockMvc.perform(put("/api/company/userCustomers/edit")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(farmer.toString())
+						.cookie(aliceSession))
+				.andReturn();
+		assertEquals(200, edited.getResponse().getStatus(), body(edited));
+
+		em.flush();
+		em.clear();
+		return em.find(Plot.class, acmePlotId).getGeoId();
 	}
 
 	@Test
